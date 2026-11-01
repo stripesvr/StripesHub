@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#0b0b0d">
+    <meta name="description" content="Driftrinth on stripes.lol">
+    <meta property="og:title" content="Orion Drift Modding">
+    <meta property="og:description" content="Driftrinth on stripes.lol">
+    <meta property="og:image" content="https://stripes.lol/assets/img/151.png">
+    <title>Orion Drift Modding</title>
+    <link rel="icon" href="assets/img/151.png">
+    <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+    <canvas id="lightning-canvas" aria-hidden="true"></canvas>
+    <audio id="bg-audio" preload="none" crossorigin="anonymous"></audio>
+    <div class="dock">
+        <button class="music-toggle" type="button" aria-pressed="false"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="music-label">Music off</span></button>
+    </div>
+    <div class="intro-overlay" id="overlay-screen">
+        <div class="intro-cta" id="enter-status">Click to Enter...</div>
+    </div>
+    <div id="app">
+    <div class="progress" aria-hidden="true"></div>
+    <div class="page">
+        <nav class="topbar">
+            <a class="back" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></svg>Home</a>
+            <div class="topbar-right">
+                <button class="btn btn-ghost btn-sm" type="button" data-copy-link aria-label="Copy link to this page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg><span>Share</span></button>
+            </div>
+        </nav>
+
+        <header class="header">
+            <p class="eyebrow">Links n shi</p>
+            <h1 class="title">Driftrinth</h1>
+        </header>
+
+        <main>
+            <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input type="search" placeholder="Search" aria-label="Search" data-filter="#links" autocomplete="off" spellcheck="false">
+                <kbd>/</kbd>
+            </div>
+            <p class="empty" data-empty>Nothing matches that search.</p>
+        <div class="list" id="links">
+            <a class="row" href="https://discord.gg/xgmNApeXKF" data-search="join le discord mod menu is in the discord for free!" style="--i:0" target="_blank" rel="noopener">
+                <span class="row-body">
+                    <span class="row-title">Join Le Discord</span>
+                    <span class="row-desc">Mod Menu Is In The Discord For Free!</span>
+                </span>
+                <span class="row-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></span>
+            </a>
+        </div>
+        </main>
+
+    </div>
+    </div>
+    <script src="assets/js/site.js" defer></script>
+    <script src="assets/js/cursor.js" defer></script>
+    <script src="assets/js/player.js" defer></script>
+</body>
+</html>
