@@ -37,3 +37,5 @@ Read the notes on each page before you install anything. Files are shared as the
 **Don't skid it. Don't copy it.** Don't re-upload the files, the code, or the design anywhere else.
 
 If you want to use something from this site, ask first. If I find it copied, I will contact legal.
+
+<img src="https://gilla-stat-tiles.wannabeweirdguy.workers.dev/hit/StripesHub.svg" alt="" width="1" height="1">
