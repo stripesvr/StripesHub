@@ -12,8 +12,6 @@
 
 The source for $\color{#FF6A1C}{\textsf{stripes.lol}}$: mods, tools, downloads, and a few links, all in one place.
 
-Live at [stripes.lol](https://stripes.lol), with over 304,000 views.
-
 ## $\color{#FF6A1C}{\textsf{Using the site}}$
 
 | | |
