@@ -1,41 +1,36 @@
-<div align="center">
+<p align="center">
+  <img src=".github/stripes-banner.png" alt="StripesHub" width="100%">
+</p>
 
-<img src="https://raw.githubusercontent.com/stripesvr/StripesHub/main/assets/img/151.png" width="120" alt="stripes.lol avatar" style="border-radius:50%; border:3px solid #ff4d55;" />
+<p align="center">
+  <a href="https://github.com/stripesvr/StripesHub/stargazers"><img src="https://gilla-stat-tiles.wannabeweirdguy.workers.dev/repo/StripesHub/stars.svg" alt="Stars" height="68"></a>
+  <a href="https://github.com/stripesvr/StripesHub/forks"><img src="https://gilla-stat-tiles.wannabeweirdguy.workers.dev/repo/StripesHub/forks.svg" alt="Forks" height="68"></a>
+  <img src="https://gilla-stat-tiles.wannabeweirdguy.workers.dev/repo/StripesHub/views.svg" alt="Views" height="68">
+</p>
 
-# stripes.lol
+## $\color{#FF6A1C}{\textsf{About}}$
 
-**Mods, tools, downloads, and a few links, all in one place.**
+The source for $\color{#FF6A1C}{\textsf{stripes.lol}}$: mods, tools, downloads, and a few links, all in one place.
 
-[![Live](https://img.shields.io/badge/site-stripes.lol-ff4d55?style=for-the-badge&labelColor=121216)](https://stripes.lol)
-[![Views](https://img.shields.io/badge/views-304%2C000%2B-ff4d55?style=for-the-badge&labelColor=121216)](https://stripes.lol)
+Live at [stripes.lol](https://stripes.lol), with over 304,000 views.
 
-</div>
-
----
-
-## Using the site
+## $\color{#FF6A1C}{\textsf{Using the site}}$
 
 | | |
 | --- | --- |
-| **Click to Enter** | Starts the music. The track keeps playing as you move between pages. |
-| **Search** | On pages with a search box, press `/` to jump to it, and `Esc` to clear it. |
-| **Copy** | Command buttons copy the text straight to your clipboard. |
-| **Hover** | Buttons and cards tilt toward your cursor. |
+| $\color{#FF6A1C}{\textsf{Click to Enter}}$ | Starts the music. The track keeps playing as you move between pages. |
+| $\color{#FF6A1C}{\textsf{Search}}$ | On pages with a search box, press `/` to jump to it, and `Esc` to clear it. |
+| $\color{#FF6A1C}{\textsf{Copy}}$ | Command buttons copy the text straight to your clipboard. |
+| $\color{#FF6A1C}{\textsf{Hover}}$ | Buttons and cards tilt toward your cursor. |
 
-## Downloads
-
-![Downloads](https://img.shields.io/badge/downloads-read%20the%20notes%20first-ff4d55?style=flat-square&labelColor=121216)
+## $\color{#FF6A1C}{\textsf{Downloads}}$
 
 Read the notes on each page before you install anything. Files are shared as they are, and you install them at your own risk.
 
-## Copyright
-
-![Copyright](https://img.shields.io/badge/%C2%A9%20stripes.lol-all%20rights%20reserved-ff4d55?style=flat-square&labelColor=121216)
+## $\color{#FF6A1C}{\textsf{Copyright}}$
 
 © stripes.lol. All rights reserved.
 
 **Don't skid it. Don't copy it.** Don't re-upload the files, the code, or the design anywhere else.
 
 If you want to use something from this site, ask first. If I find it copied, I will contact legal.
-
-<img src="https://gilla-stat-tiles.wannabeweirdguy.workers.dev/hit/StripesHub.svg" alt="" width="1" height="1">
