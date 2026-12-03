@@ -4,6 +4,76 @@
   var toastTimer = null;
   var progressEl = document.querySelector(".progress");
 
+  // Background video: one looping rainy-night clip behind every page. It sits outside #app,
+  // so it keeps playing across soft navigation. Reduced motion gets the still poster instead.
+  (function () {
+    if (document.querySelector(".bg-video")) return;
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var el;
+    if (still) {
+      el = document.createElement("div");
+    } else {
+      el = document.createElement("video");
+      el.muted = true;
+      el.loop = true;
+      el.autoplay = true;
+      el.playsInline = true;
+      el.setAttribute("muted", "");
+      el.setAttribute("playsinline", "");
+      el.preload = "auto";
+      el.poster = "assets/video/rain.jpg";
+      el.src = "assets/video/rain.mp4";
+    }
+    el.className = "bg-video";
+    el.setAttribute("aria-hidden", "true");
+    document.body.insertBefore(el, document.body.firstChild);
+  })();
+
+  // Click sound: the same soft tap as the guns.lol profile, on every link, button and row.
+  // Decoded once and played through Web Audio so quick taps can overlap.
+  (function () {
+    var SRC = "assets/audio/click.mp3";
+    var VOLUME = 0.5;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    var ctx = null;
+    var buffer = null;
+    var loading = false;
+
+    function play() {
+      if (!buffer) return;
+      var source = ctx.createBufferSource();
+      var gain = ctx.createGain();
+      source.buffer = buffer;
+      source.playbackRate.value = 0.96 + Math.random() * 0.08;
+      gain.gain.value = VOLUME;
+      source.connect(gain);
+      gain.connect(ctx.destination);
+      source.start();
+    }
+
+    function load() {
+      if (loading) return;
+      loading = true;
+      fetch(SRC)
+        .then(function (res) { return res.arrayBuffer(); })
+        .then(function (data) {
+          return new Promise(function (resolve, reject) { ctx.decodeAudioData(data, resolve, reject); });
+        })
+        .then(function (decoded) { buffer = decoded; play(); })
+        .catch(function () { loading = false; });
+    }
+
+    document.addEventListener("pointerdown", function (event) {
+      if (event.button) return;
+      var target = event.target.closest && event.target.closest("a, button, .row, .intro-overlay, [role='button']");
+      if (!target) return;
+      if (!ctx) ctx = new AC();
+      if (ctx.state === "suspended") ctx.resume();
+      if (buffer) play(); else load();
+    }, true);
+  })();
+
   function toast(message) {
     if (!toastEl) {
       toastEl = document.createElement("div");
@@ -169,18 +239,42 @@
       if (current === el) current = null;
     }
 
-    document.addEventListener("pointermove", function (event) {
-      if (event.pointerType !== "mouse") return;
-      var el = event.target.closest && event.target.closest(SELECTOR);
+    // The Meta Quest browser's controller and hand rays do not always report as a mouse,
+    // so there every pointer type counts. Elsewhere touch is still left out.
+    var QUEST = /OculusBrowser|Quest/i.test(navigator.userAgent);
+    var sawPointer = false;
+
+    function tilt(clientX, clientY, target) {
+      var el = target && target.closest && target.closest(SELECTOR);
       if (current && current !== el) reset(current);
       if (!el) return;
 
       current = el;
       var box = el.getBoundingClientRect();
-      var tx = ((event.clientX - box.left) / box.width) * 2 - 1;
-      var ty = ((event.clientY - box.top) / box.height) * 2 - 1;
-      el.style.setProperty("--tx", tx.toFixed(3));
-      el.style.setProperty("--ty", ty.toFixed(3));
+      var tx = ((clientX - box.left) / box.width) * 2 - 1;
+      var ty = ((clientY - box.top) / box.height) * 2 - 1;
+      el.style.setProperty("--tx", Math.max(-1, Math.min(1, tx)).toFixed(3));
+      el.style.setProperty("--ty", Math.max(-1, Math.min(1, ty)).toFixed(3));
+    }
+
+    document.addEventListener("pointermove", function (event) {
+      if (!QUEST && event.pointerType === "touch") return;
+      sawPointer = true;
+      tilt(event.clientX, event.clientY, event.target);
+    });
+
+    // Fallback for browsers that send mouse events without pointer events.
+    document.addEventListener("mousemove", function (event) {
+      if (sawPointer) return;
+      tilt(event.clientX, event.clientY, event.target);
+    });
+
+    // A ray that lifts off (trigger released, hand dropped) leaves the element flat again.
+    document.addEventListener("pointerup", function (event) {
+      if (event.pointerType !== "mouse") reset(current);
+    });
+    document.addEventListener("pointercancel", function () {
+      reset(current);
     });
 
     document.documentElement.addEventListener("mouseleave", function () {

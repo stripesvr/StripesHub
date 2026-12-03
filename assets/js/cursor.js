@@ -10,7 +10,7 @@
 
   var TRAIL_MS = 480;
   var TRAIL_MAX = 48;
-  var RED = "255, 77, 85";
+  var RED = "242, 166, 90";
 
   // Trail canvas, drawn beneath the glow ring.
   var canvas = document.createElement("canvas");
@@ -43,23 +43,39 @@
   var shown = false;
   var points = [];
 
-  document.addEventListener("pointermove", function (event) {
-    if (event.pointerType !== "mouse") return;
+  // The Meta Quest browser's controller and hand rays do not always report as a mouse,
+  // so there every pointer type counts. Elsewhere touch is still left out.
+  var QUEST = /OculusBrowser|Quest/i.test(navigator.userAgent);
+  var sawPointer = false;
+
+  function move(clientX, clientY, target) {
     if (!active) {
       active = true;
       document.documentElement.classList.add("custom-cursor");
     }
-    targetX = event.clientX;
-    targetY = event.clientY;
-    points.push({ x: event.clientX, y: event.clientY, t: performance.now() });
+    targetX = clientX;
+    targetY = clientY;
+    points.push({ x: clientX, y: clientY, t: performance.now() });
     if (points.length > TRAIL_MAX) points.shift();
 
     if (!shown) {
       shown = true;
       glow.classList.add("visible");
     }
-    var hot = !!(event.target.closest && event.target.closest("a, button, input, .row, .card, [role='button']"));
+    var hot = !!(target && target.closest && target.closest("a, button, input, .row, .card, [role='button']"));
     glow.classList.toggle("hot", hot);
+  }
+
+  document.addEventListener("pointermove", function (event) {
+    if (!QUEST && event.pointerType === "touch") return;
+    sawPointer = true;
+    move(event.clientX, event.clientY, event.target);
+  });
+
+  // Fallback for browsers that send mouse events without pointer events.
+  document.addEventListener("mousemove", function (event) {
+    if (sawPointer) return;
+    move(event.clientX, event.clientY, event.target);
   });
 
   // Hide the ring when the pointer leaves the browser window.

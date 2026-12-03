@@ -1,18 +1,18 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;500;600;700&display=swap");
 
 /* ---------- Tokens ---------- */
 
 :root {
-  --bg: #0b0b0d;
-  --surface: #121216;
-  --surface-raised: #17171c;
-  --border: #22222a;
-  --border-strong: #32323d;
-  --text: #ededf0;
-  --text-muted: #9a9aa6;
-  --text-faint: #5f5f6b;
-  --accent: #ff4d55;
-  --accent-hover: #ff6a70;
+  --bg: #1c1512;
+  --surface: rgba(42, 28, 20, 0.58);
+  --surface-raised: rgba(62, 42, 28, 0.72);
+  --border: rgba(242, 166, 90, 0.14);
+  --border-strong: rgba(242, 166, 90, 0.3);
+  --text: #f7d9b0;
+  --text-muted: #c9a983;
+  --text-faint: #94775b;
+  --accent: #f2a65a;
+  --accent-hover: #f7bd7f;
   --warn: #e8b23a;
   --warn-soft: rgba(232, 178, 58, 0.12);
   --ok: #6fcf8f;
@@ -21,7 +21,7 @@
   --radius-lg: 18px;
   --radius-pill: 999px;
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Comfortaa", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
@@ -54,14 +54,28 @@ body {
   overflow-x: hidden;
 }
 
-/* A single, still glow near the top. No animation, no haze. */
+/* Rainy-night video behind everything (added by site.js), dimmed, with faint vertical lines. */
+.bg-video {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  background: var(--bg) url("../video/rain.jpg") center / cover no-repeat;
+}
+
 body::before {
   content: "";
   position: fixed;
   inset: 0;
-  z-index: 0;
+  z-index: -1;
   pointer-events: none;
-  background: radial-gradient(60% 40% at 50% -8%, rgba(255, 77, 85, 0.1), transparent 70%);
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.1) 0 2px, transparent 2px 6px),
+    radial-gradient(70% 55% at 50% 0%, rgba(242, 166, 90, 0.1), transparent 70%),
+    rgba(28, 21, 18, 0.5);
 }
 
 a {
@@ -95,8 +109,8 @@ img {
   height: 26px;
   margin: -13px 0 0 -13px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 77, 85, 0.5);
-  background: rgba(255, 77, 85, 0.06);
+  border: 1px solid rgba(242, 166, 90, 0.5);
+  background: rgba(242, 166, 90, 0.06);
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.3s ease, width 0.2s var(--ease), height 0.2s var(--ease), background-color 0.2s ease, border-color 0.2s ease;
@@ -111,8 +125,8 @@ img {
   width: 44px;
   height: 44px;
   margin: -22px 0 0 -22px;
-  background: rgba(255, 77, 85, 0.1);
-  border-color: rgba(255, 77, 85, 0.8);
+  background: rgba(242, 166, 90, 0.1);
+  border-color: rgba(242, 166, 90, 0.8);
 }
 
 /* ---------- Layout ---------- */
@@ -162,7 +176,7 @@ img {
   padding: 8px 8px 8px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  background: rgba(18, 18, 22, 0.8);
+  background: rgba(42, 28, 20, 0.6);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
@@ -514,7 +528,7 @@ img {
   padding: 6px 6px 6px 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: #0c0c0f;
+  background: rgba(20, 14, 11, 0.6);
 }
 
 .cmd code {
@@ -524,7 +538,7 @@ img {
   white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 0.8125rem;
-  color: #d2d2da;
+  color: #f1dcc0;
   scrollbar-width: thin;
 }
 
@@ -550,8 +564,8 @@ img {
 }
 
 .btn:hover {
-  background: #1f1f26;
-  border-color: #40404d;
+  background: rgba(84, 56, 36, 0.8);
+  border-color: rgba(242, 166, 90, 0.5);
 }
 
 .btn:active {
@@ -575,7 +589,7 @@ img {
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: #2a1c14;
 }
 
 .btn-primary:hover {
@@ -652,7 +666,7 @@ img {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(11, 11, 13, 0.94);
+  background: rgba(20, 14, 11, 0.62);
   cursor: pointer;
   transition: opacity 0.6s ease, visibility 0.6s;
 }
@@ -664,7 +678,7 @@ img {
 
 .intro-cta {
   padding: 18px 36px;
-  border: 1px solid rgba(255, 77, 85, 0.55);
+  border: 1px solid rgba(242, 166, 90, 0.55);
   border-radius: var(--radius-pill);
   background: var(--surface);
   font-size: 0.9rem;
@@ -676,13 +690,13 @@ img {
 }
 
 @keyframes gate-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 77, 85, 0.25); }
-  50% { box-shadow: 0 0 0 10px rgba(255, 77, 85, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(242, 166, 90, 0.25); }
+  50% { box-shadow: 0 0 0 10px rgba(242, 166, 90, 0); }
 }
 
 .intro-overlay:hover .intro-cta {
   border-color: var(--accent);
-  color: #fff;
+  color: #2a1c14;
 }
 
 #lightning-canvas {
@@ -736,7 +750,7 @@ img {
   object-fit: cover;
   border-radius: 50%;
   border: 2px solid var(--border-strong);
-  box-shadow: 0 0 calc(20px + var(--beat-glow, 0px)) rgba(255, 77, 85, 0.25);
+  box-shadow: 0 0 calc(20px + var(--beat-glow, 0px)) rgba(242, 166, 90, 0.25);
 }
 
 .hero-title {
@@ -897,7 +911,7 @@ button.row {
   height: 40px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-pill);
-  background: rgba(18, 18, 22, 0.85);
+  background: rgba(42, 28, 20, 0.65);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.8);
@@ -916,7 +930,7 @@ button.row {
 
 .music-toggle:hover {
   color: var(--text);
-  border-color: #40404d;
+  border-color: rgba(242, 166, 90, 0.5);
 }
 
 .music-toggle[aria-pressed="true"] {
@@ -956,3 +970,45 @@ button.row {
   50% { height: 12px; }
 }
 
+
+/* ---------- guns.lol theme: glass surfaces ---------- */
+
+.row,
+.card,
+.sub-locker,
+.search input,
+.cmd,
+.empty {
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.search > svg,
+.search kbd {
+  z-index: 1;
+}
+
+.title,
+.hero-title,
+.row-title,
+.card-title {
+  color: #fff4e3;
+}
+
+.intro-overlay {
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.intro-cta {
+  color: #fff4e3;
+}
+
+.avatar {
+  border-color: rgba(242, 166, 90, 0.55);
+}
+
+/* Leave room for the music button so it never covers the last row. */
+.page {
+  padding-bottom: 92px;
+}

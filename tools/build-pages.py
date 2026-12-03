@@ -207,7 +207,7 @@ def home_page(title, overlay, items):
         + '    <div class="main-content" id="site-content">\n'
         + '        <div class="page">\n'
         + '            <header class="hero">\n'
-        + '                <div class="avatar-wrap"><img class="avatar" src="151.png" alt="StripesVR profile picture"></div>\n'
+        + '                <div class="avatar-wrap"><img class="avatar" src="assets/img/cat.png" alt="StripesVR profile picture"></div>\n'
         + '                <h1 class="hero-title">stripes.lol</h1>\n'
         + "            </header>\n\n"
         + '            <div class="sub-locker" id="subscription-modal">\n'
@@ -236,13 +236,11 @@ def home_page(title, overlay, items):
 # ---------- Content (copied from the original pages, text unchanged) ----------
 
 HOME_ITEMS = [
-    {"href": "frida.html", "title": "Frida Tools", "desc": "Needed For Every Mod In Here!"},
     {"href": "https://discord.gg/XnFxrkuKM5", "title": "EIC Modding", "desc": "standalone no PC animal company mod"},
     {"href": "stripesadb.html", "title": "StripesADB", "desc": "All The Downloads Needed For StripesADB"},
+    {"href": "driftrinth.html", "title": "Driftrinth", "desc": "Mod Loader For Orion Drift!"},
     {"href": "standy.html", "title": "Standy Mod", "desc": "Download N Stuff For Standy Mod Works For Every Game!"},
     {"href": "iistupid.html", "title": "II Stupid Menu Standalone", "desc": "Coming Soon"},
-    {"href": "https://discord.gg/spm", "title": "SPM Gorilla Tag Mods", "desc": "Mod Menu No PC"},
-    {"href": "https://github.com/stripesvr/StripesHub/releases/tag/mods", "title": "Fangame Modder", "desc": "ye, mods fangames"},
     {"href": "delta.html", "title": "Delta", "desc": "delta new adb"},
     {"href": "moonlitv2.html", "title": "MoonlitV2", "desc": "The BEST Moonlit"},
     {"href": "singularity.html", "title": "Singularity", "desc": "1.0-2.7 Root Exploit, NO PC"},

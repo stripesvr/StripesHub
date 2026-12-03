@@ -1,9 +1,9 @@
 (function () {
   "use strict";
 
-  var SONG = "assets/audio/song.mp3";
-  var VOLUME = 0.04;
-  var START_AT = 7;
+  var SONG = "assets/audio/pillow.mp3";
+  var VOLUME = 0.08;
+  var START_AT = 0;
   var STORE = "stripes_music";
 
   var audio = document.getElementById("bg-audio");
@@ -141,7 +141,7 @@
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.shadowBlur = blur;
-    ctx.shadowColor = "rgba(255, 40, 50, 0.9)";
+    ctx.shadowColor = "rgba(242, 166, 90, 0.9)";
     ctx.stroke();
   }
 
@@ -150,20 +150,20 @@
     var w = 2 + b.power * 3;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    strokePath(b.main, w * 3, "rgba(255, 60, 70, " + (0.42 * a).toFixed(3) + ")", 34);
+    strokePath(b.main, w * 3, "rgba(242, 166, 90, " + (0.42 * a).toFixed(3) + ")", 34);
     b.branches.forEach(function (br) {
-      strokePath(br, w * 1.5, "rgba(255, 60, 70, " + (0.38 * a).toFixed(3) + ")", 18);
+      strokePath(br, w * 1.5, "rgba(242, 166, 90, " + (0.38 * a).toFixed(3) + ")", 18);
     });
-    strokePath(b.main, w, "rgba(255, 255, 255, " + a.toFixed(3) + ")", 10);
+    strokePath(b.main, w, "rgba(255, 244, 227, " + (0.8 * a).toFixed(3) + ")", 10);
     b.branches.forEach(function (br) {
-      strokePath(br, w * 0.6, "rgba(255, 255, 255, " + (0.75 * a).toFixed(3) + ")", 6);
+      strokePath(br, w * 0.6, "rgba(255, 244, 227, " + (0.6 * a).toFixed(3) + ")", 6);
     });
   }
 
   function render() {
     ctx.clearRect(0, 0, W, H);
     if (flash > 0.01) {
-      ctx.fillStyle = "rgba(255, 50, 60, " + flash.toFixed(3) + ")";
+      ctx.fillStyle = "rgba(242, 166, 90, " + (flash * 0.5).toFixed(3) + ")";
       ctx.fillRect(0, 0, W, H);
     }
     flash *= 0.84;
