@@ -1,9 +1,74 @@
 (function () {
   "use strict";
 
-  var SONG = "assets/audio/pillow.mp3";
+  // Every visit plays these in a new random order; a song that ends moves on to the next one.
+  var PLAYLIST = [
+      {
+          "src": "assets/audio/playlist/4me-4me.m4a",
+          "title": "4Me 4Me"
+      },
+      {
+          "src": "assets/audio/playlist/accutane.m4a",
+          "title": "Accutane"
+      },
+      {
+          "src": "assets/audio/playlist/art-house.m4a",
+          "title": "Art House"
+      },
+      {
+          "src": "assets/audio/playlist/hot-in-ny.m4a",
+          "title": "Hot in NY"
+      },
+      {
+          "src": "assets/audio/playlist/i-saw-your-face.m4a",
+          "title": "I Saw Your Face"
+      },
+      {
+          "src": "assets/audio/playlist/ladygirl.m4a",
+          "title": "Ladygirl"
+      },
+      {
+          "src": "assets/audio/playlist/mr-incorrect.m4a",
+          "title": "Mr. Incorrect"
+      },
+      {
+          "src": "assets/audio/playlist/new-friends-feat-eem-triplin.m4a",
+          "title": "New Friends (feat. Eem Triplin)"
+      },
+      {
+          "src": "assets/audio/playlist/on-my-shoulder.m4a",
+          "title": "On My Shoulder"
+      },
+      {
+          "src": "assets/audio/playlist/pillow.m4a",
+          "title": "Pillow"
+      },
+      {
+          "src": "assets/audio/playlist/rockstar-boyfriend.m4a",
+          "title": "Rockstar Boyfriend"
+      },
+      {
+          "src": "assets/audio/playlist/rodrick-rules.m4a",
+          "title": "Rodrick Rules"
+      },
+      {
+          "src": "assets/audio/playlist/roommates.m4a",
+          "title": "Roommates"
+      },
+      {
+          "src": "assets/audio/playlist/sore-throat.m4a",
+          "title": "Sore Throat"
+      },
+      {
+          "src": "assets/audio/playlist/sweet-boy.m4a",
+          "title": "Sweet Boy"
+      },
+      {
+          "src": "assets/audio/playlist/thailand.m4a",
+          "title": "Thailand"
+      }
+  ];
   var VOLUME = 0.08;
-  var START_AT = 0;
   var STORE = "stripes_music";
 
   var audio = document.getElementById("bg-audio");
@@ -29,23 +94,57 @@
   var H = 0;
 
 
+  // The shuffled order lives for one visit (sessionStorage), so moving between pages keeps the
+  // same song and position, and a new visit gets a new order.
+  var order = [];
+  var pos = 0;
+
+  function shuffled(avoidFirst) {
+    var list = PLAYLIST.map(function (_, i) { return i; });
+    for (var i = list.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = list[i]; list[i] = list[j]; list[j] = tmp;
+    }
+    // When the list starts over, do not play the song that just finished again straight away.
+    if (list.length > 1 && list[0] === avoidFirst) {
+      list.push(list.shift());
+    }
+    return list;
+  }
+
+  function currentTrack() {
+    return PLAYLIST[order[pos]];
+  }
+
   function readSaved() {
     try { return JSON.parse(sessionStorage.getItem(STORE) || "null"); } catch (e) { return null; }
   }
 
   function save() {
     try {
-      sessionStorage.setItem(STORE, JSON.stringify({ t: audio.currentTime || 0, playing: playing }));
+      sessionStorage.setItem(STORE, JSON.stringify({ t: audio.currentTime || 0, playing: playing, order: order, pos: pos }));
     } catch (e) { /* storage blocked: playback still works, it just will not resume */ }
   }
 
 
-  function ensureSrc(startAt) {
+  function ensureSrc() {
     if (audio.getAttribute("src")) return;
-    audio.src = SONG;
-    if (startAt != null) {
-      audio.addEventListener("loadedmetadata", function () { audio.currentTime = startAt; }, { once: true });
+    if (!order.length) order = shuffled();
+    audio.src = currentTrack().src;
+  }
+
+  function next() {
+    var finished = order[pos];
+    pos += 1;
+    if (pos >= order.length) {
+      order = shuffled(finished);
+      pos = 0;
     }
+    audio.src = currentTrack().src;
+    updateToggle();
+    save();
+    var attempt = audio.play();
+    if (attempt && attempt.catch) attempt.catch(function () {});
   }
 
   function ensureGraph() {
@@ -66,9 +165,9 @@
   }
 
   function play() {
-    ensureSrc(START_AT);
+    ensureSrc();
     audio.volume = VOLUME;
-    audio.loop = true;
+    audio.loop = false;
     ensureGraph();
     if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
     var attempt = audio.play();
@@ -80,9 +179,9 @@
   }
 
   function tryResume(saved) {
-    ensureSrc(null);
+    ensureSrc();
     audio.volume = VOLUME;
-    audio.loop = true;
+    audio.loop = false;
     audio.addEventListener("loadedmetadata", function () { audio.currentTime = saved.t; }, { once: true });
     var attempt = audio.play();
     if (attempt && attempt.then) {
@@ -218,7 +317,7 @@
   function updateToggle() {
     if (!toggle) return;
     toggle.setAttribute("aria-pressed", playing ? "true" : "false");
-    toggle.querySelector(".music-label").textContent = playing ? "Music on" : "Music off";
+    toggle.querySelector(".music-label").textContent = playing && order.length ? currentTrack().title : "Music off";
   }
 
   if (toggle) {
@@ -234,6 +333,8 @@
     save();
     startLoop();
   });
+
+  audio.addEventListener("ended", next);
 
   audio.addEventListener("pause", function () {
     playing = false;
@@ -386,8 +487,12 @@
 
 
   var saved = readSaved();
+  if (saved && saved.order && saved.order.length === PLAYLIST.length) {
+    order = saved.order;
+    pos = Math.min(saved.pos || 0, order.length - 1);
+  }
   if (saved && saved.t > 0) {
-    ensureSrc(null);
+    ensureSrc();
     if (saved.playing) tryResume(saved);
     else audio.addEventListener("loadedmetadata", function () { audio.currentTime = saved.t; }, { once: true });
   }
