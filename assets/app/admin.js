@@ -87,6 +87,13 @@
     if (!b) return;
     if (b.id === "buy-refresh") { purchases(); return; }
     if (b.dataset.set) {
+      // Anything that takes something away from an account asks first: one slip should not ban someone.
+      var row = b.closest("tr"), cell = row && row.children[1];
+      var who = cell ? cell.textContent.trim() : "this account";
+      var ask = b.dataset.set === "resetViews" ? "Reset all views for " + who + "? This cannot be undone."
+        : b.dataset.set === "banned" && b.dataset.v === "1" ? "Ban " + who + "? Their page goes offline until you unban them."
+        : b.dataset.set === "premium" && b.dataset.v !== "1" ? "Remove Premium from " + who + "?" : "";
+      if (ask && !confirm(ask)) return;
       var body = { id: Number(b.dataset.id) };
       body[b.dataset.set] = b.dataset.v === "1";
       api("POST", "/api/admin/user", body).then(function () { users(); purchases(); }).catch(function (er) { alert(er.message); });

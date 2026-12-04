@@ -163,8 +163,12 @@ body.hub {
 .hub-report {
   display: inline-grid;
   place-items: center;
+  min-width: 40px;
+  min-height: 40px;
+  margin: -8px -10px -8px 0;
   padding: 6px;
   border: 0;
+  border-radius: 10px;
   background: none;
   color: var(--text-faint);
   cursor: pointer;
@@ -470,3 +474,39 @@ html.intro-lock, html.intro-lock body { overflow: hidden !important; }
   .hub .page { padding-bottom: 18px; }
   body.hub { padding-bottom: 72px; }
 }
+
+/* short pages sit in the middle of the screen instead of hugging the top */
+.hub #app { flex: 1 0 auto; }
+.hub .main-content { flex: 1 0 auto; }
+.hub .page { justify-content: safe center; }
+
+/* while the sub gate is locked the links are hidden, so the search box has nothing to search */
+.hub .search:has(~ #menu-links[style*="none"]) { display: none; }
+
+/* long names, bios and labels wrap inside the page instead of running off the screen */
+.hub .hero-title, .hub .hub-bio, .hub .hub-type, .hub .row-title, .hub .row-desc { max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.hub .hero, .hub .hero-inner, .hub .main-content { min-width: 0; max-width: 100%; }
+
+/* inside the editor preview the scrollbar is a thin quiet line, not a grey bar down the phone */
+html:has(body.preview) { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.22) transparent; }
+/* keyboard focus on the enter screen shows on the button, not around the whole screen */
+.intro-overlay:focus { outline: none; }
+.intro-overlay:focus-visible .intro-cta { outline: 2px solid var(--accent); outline-offset: 5px; }
+
+/* long owner text wraps inside the sub gate buttons instead of spilling out */
+.hub .sub-locker .btn { white-space: normal; height: auto; min-height: 40px; padding-top: 9px; padding-bottom: 9px; text-align: center; overflow-wrap: anywhere; }
+/* music dock: a full-height slider to grab, and a long song name is cut with an ellipsis */
+.dock .vol { flex: none; }
+.dock .vol input { height: 40px; }
+.dock .music-toggle { min-width: 0; max-width: min(60vw, 320px); }
+.dock .music-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.intro-cta { max-width: 86vw; overflow-wrap: anywhere; }
+/* the music dock never runs past the edge of a small phone */
+.dock { max-width: calc(100vw - 36px); }
+
+/* the dashboard's live preview scrolls without showing a scroll bar */
+html:has(body.preview) { scrollbar-width: none; }
+html:has(body.preview)::-webkit-scrollbar, body.preview::-webkit-scrollbar { width: 0; height: 0; display: none; }
+body.preview { scrollbar-width: none; -ms-overflow-style: none; }
+body.preview *::-webkit-scrollbar { width: 0; height: 0; }
+body.preview * { scrollbar-width: none; }

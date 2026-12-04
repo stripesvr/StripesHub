@@ -75,7 +75,7 @@
 
   // Fallback for browsers that send mouse events without pointer events.
   document.addEventListener("mousemove", function (event) {
-    if (sawPointer) return;
+    if (sawPointer || window.PointerEvent) return; // where pointer events exist, they decide (touch is ignored there)
     move(event.clientX, event.clientY, event.target);
   });
 
@@ -108,6 +108,7 @@
   }
 
   function frame(now) {
+    if (!active || document.hidden) { requestAnimationFrame(frame); return; } // nothing to draw yet
     x += (targetX - x) * 0.22;
     y += (targetY - y) * 0.22;
     glow.style.transform = "translate(" + x.toFixed(1) + "px, " + y.toFixed(1) + "px)";

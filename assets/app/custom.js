@@ -48,9 +48,9 @@
     if (reason.length < 3) { msg.textContent = "Say a little more."; return; }
     send.disabled = true;
     fetch("/api/report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "profile", target: target, reason: "[custom code] " + reason }) })
-      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "Couldn't send that."); }); })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) { var e = new Error(d.error || "Couldn't send that. Try again in a moment."); e.fromServer = true; throw e; } }); })
       .then(function () { msg.style.color = "#86efac"; msg.textContent = "Thanks. A moderator will look at it."; area.value = ""; setTimeout(function () { card.hidden = true; msg.textContent = ""; msg.style.color = ""; }, 1800); })
-      .catch(function (e) { msg.textContent = e.message; })
+      .catch(function (e) { msg.textContent = e.fromServer ? e.message : "Couldn't send that. Check your connection and try again."; })
       .finally(function () { send.disabled = false; });
   });
 

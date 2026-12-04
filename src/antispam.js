@@ -43,22 +43,21 @@ export async function checkSignup(req, env, body) {
 
   const parts = String(body.pow || "").split(".");
   const nonce = String(body.nonce || "");
-  if (parts.length !== 3 || !/^\d{1,12}$/.test(nonce)) return "Your browser didn't finish the sign-up check. Reload and try again.";
+  if (parts.length !== 3 || !/^\d{1,12}$/.test(nonce)) return "Your browser didn't finish the sign-up check. Press the button again.";
   const [t, r, sig] = parts;
   const expected = (await hmac(env.VIEW_SECRET, `pow|${t}|${r}|${net}`)).slice(0, 32);
-  if (!safeEqual(sig, expected)) return "The sign-up check expired. Reload and try again.";
+  if (!safeEqual(sig, expected)) return "The sign-up check expired. Press the button again.";
   const age = now() - Number(t);
   if (age < MIN_AGE) return "That was fast. Wait a second and try again.";
-  if (age > MAX_AGE) return "The sign-up check expired. Reload and try again.";
+  if (age > MAX_AGE) return "The sign-up check expired. Press the button again.";
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(`${body.pow}:${nonce}`)));
-  if (zeroBits(digest) < BITS) return "The sign-up check failed. Reload and try again.";
+  if (zeroBits(digest) < BITS) return "The sign-up check failed. Press the button again.";
 
   // Single use: a second sign-up with the same challenge is refused (before counting it).
-  if (!(await allow(env, `pow:${r}`, 1, MAX_AGE * 2))) return "The sign-up check was already used. Reload and try again.";
+  if (!(await allow(env, `pow:${r}`, 1, MAX_AGE * 2))) return "The sign-up check was already used. Press the button again.";
   if (!(await allow(env, `signup-all`, 120, 3600))) return "Sign-ups are busy right now. Try again in a bit.";
-  if (!(await allow(env, `signup:${net}`, 3, 3600)) || !(await allow(env, `signup-day:${net}`, 5, 86400))) {
-    return "Too many accounts from your network. Try again tomorrow.";
-  }
+  if (!(await allow(env, `signup:${net}`, 3, 3600))) return "Too many accounts from your network. Try again in an hour.";
+  if (!(await allow(env, `signup-day:${net}`, 5, 86400))) return "Too many accounts from your network. Try again tomorrow.";
 
   if (env.TURNSTILE_SECRET) {
     const form = new FormData();

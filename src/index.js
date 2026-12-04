@@ -3,12 +3,14 @@
 // straight from the static files in the repo.
 
 import { json, fail, htmlResponse, randomId, now, clientIp, networkOf, allow, sameOrigin, parseJson, safeEqual, sha256 } from "./util.js";
-import { hashPassword, newSalt, createSession, sessionCookie, currentUser, endSession } from "./auth.js";
+import { hashPassword, newSalt, createSession, sessionCookie, currentUser, endSession, readCookie } from "./auth.js";
+import { discordReady, botReady, authorizeUrl, discordIdentity, sendDm, startCode, checkCode, startPending, readPending, endPending } from "./discord.js";
 import { cleanTheme, cleanLinks, mergeOwnerTheme, DEFAULT_THEME, DEFAULT_SUB, SONGS_FREE, SONGS_PREMIUM } from "./theme.js";
 import { viewTicket, countView, leaderboard, countClick } from "./views.js";
 import { cleanHtml, checkCss, cssText, MAX_HTML, MAX_CSS } from "./sanitize.js";
 import { checkContent } from "./moderation.js";
 import { limits, put, get, remove, usingR2, readFile, readRange, removeFile, removeChunks, CHUNK } from "./storage.js";
+import { libraryReady, searchVideos, fetchVideo } from "./videos.js";
 import { challenge, checkSignup } from "./antispam.js";
 import { checkoutReady, createCheckout, handleWebhook } from "./stripe.js";
 import * as P from "./pages.js";
@@ -20,7 +22,7 @@ const RESERVED = new Set(
   ("api f m dashboard login signup logout leaderboard premium admin mods terms rules settings assets downloads old tools " +
     "src static www help support about root null undefined index home explore search upload files file user users u p me " +
     "builder works test idk delta frida n5 iistupid moonlitv2 rootbp singularity standy stripesadb unreleased driftrinth " +
-    "favicon robots sitemap stripeshub staff mod moderator official guns").split(" ")
+    "favicon robots sitemap stripeshub staff mod moderator official guns auth discord oauth").split(" ")
 );
 const MEDIA_TYPES = {
   avatar: /^image\/(png|jpeg|gif|webp)$/,
@@ -52,6 +54,8 @@ export default {
     }
     await env.DB.batch([
       env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(t),
+      env.DB.prepare("DELETE FROM login_codes WHERE expires_at < ?").bind(t),
+      env.DB.prepare("DELETE FROM oauth_pending WHERE expires_at < ?").bind(t),
       env.DB.prepare("DELETE FROM counters WHERE window < ?").bind(t - 3 * 86400),
       env.DB.prepare("DELETE FROM link_clicks WHERE day < ?").bind(new Date((t - 40 * 86400) * 1000).toISOString().slice(0, 10)),
       env.DB.prepare("DELETE FROM view_log WHERE day < ?").bind(new Date((t - 40 * 86400) * 1000).toISOString().slice(0, 10)), // keeps the 14-day chart
@@ -63,7 +67,7 @@ export default {
       return await route(req, env, ctx);
     } catch (e) {
       console.error(e && e.stack ? e.stack : e);
-      return new URL(req.url).pathname.startsWith("/api/") ? fail(500, "Something went wrong.") : new Response("Something went wrong.", { status: 500 });
+      return new URL(req.url).pathname.startsWith("/api/") ? fail(500, "Something went wrong on our side. Try again in a minute.") : new Response("Something went wrong.", { status: 500 });
     }
   },
 };
@@ -77,6 +81,12 @@ async function route(req, env, ctx) {
 
   if (method !== "GET" && method !== "HEAD") return new Response("Method not allowed", { status: 405 });
 
+  // Browsers and bots ask for this even when the page names another icon.
+  if (path === "/favicon.ico") return Response.redirect(url.origin + "/assets/app/logo.svg", 302);
+  // Typed with capitals (stripes.lol/Login): send people to the real page instead of a 404.
+  const lower = path.toLowerCase();
+  if (path !== lower && ["/login", "/signup", "/dashboard", "/leaderboard", "/pricing", "/premium", "/terms"].includes(lower)) return Response.redirect(url.origin + lower + url.search, 301);
+
   // Old address of the mod hub home.
   if (path === "/index.html" || path === "/mods.html" || path === "/mods") return Response.redirect(url.origin + "/stripes", 301);
 
@@ -89,11 +99,16 @@ async function route(req, env, ctx) {
     const top = await leaderboard(env, "all", 6);
     return htmlResponse(P.landingPage({ user, stats, top }));
   }
-  if (path === "/login") return user ? redirect(url, "/dashboard") : htmlResponse(P.authPage({ mode: "login", user }));
+  if (path === "/login") return user ? redirect(url, "/dashboard") : htmlResponse(P.authPage({ mode: "login", user, discord: discordReady(env) }));
   if (path === "/signup") {
     if (user) return redirect(url, "/dashboard");
-    return htmlResponse(P.authPage({ mode: "signup", user, name: (url.searchParams.get("name") || "").slice(0, 20), turnstileKey: env.TURNSTILE_SITEKEY }));
+    // back from Discord without a page yet: only a name to pick
+    const pending = url.searchParams.has("discord") ? await readPending(env, readCookie(req, "dpend")) : null;
+    if (pending) return htmlResponse(P.authPage({ mode: "signup-discord", user, name: (url.searchParams.get("name") || "").slice(0, 20), discordName: pending.discord_name }));
+    return htmlResponse(P.authPage({ mode: "signup", user, name: (url.searchParams.get("name") || "").slice(0, 20), turnstileKey: env.TURNSTILE_SITEKEY, discord: discordReady(env) }));
   }
+  if (path === "/auth/discord") return discordStart(env, url, user);
+  if (path === "/auth/discord/callback") return discordCallback(req, env, url, user);
   if (path === "/dashboard") return user ? htmlResponse(P.dashboardPage({ user })) : redirect(url, "/login");
   if (path === "/admin") return user?.is_admin ? htmlResponse(P.adminPage({ user })) : notFound(user);
   if (path === "/leaderboard") {
@@ -123,7 +138,7 @@ function redirect(url, to) {
 }
 
 function notFound(user) {
-  return htmlResponse(P.messagePage({ user, status: "404", title: "Nothing here", text: 'This page doesn\'t exist yet. <a href="/signup">Claim it?</a>' }), 404);
+  return htmlResponse(P.messagePage({ user, status: "404", title: "Nothing here", text: "This page doesn't exist. Check the link and try again." }), 404);
 }
 
 // ---------- profiles ----------
@@ -134,7 +149,12 @@ function mediaUrl(id) {
 
 async function profile(req, env, viewer, name) {
   const row = await env.DB.prepare("SELECT * FROM users WHERE username = ?").bind(name).first();
-  if (!row || (!row.pass_hash && row.id !== OWNER_ID)) return htmlResponse(P.messagePage({ user: viewer, status: "404", title: `stripes.lol/${name} is free`, text: `Nobody has this name yet. <a href="/signup?name=${encodeURIComponent(name)}">Claim it</a>` }), 404);
+  if (!row || (!row.pass_hash && row.id !== OWNER_ID)) {
+    // A name nobody can take, or a visitor who already has a page: a plain "nothing here".
+    if (RESERVED.has(name)) return notFound(viewer);
+    if (viewer) return htmlResponse(P.messagePage({ user: viewer, status: "404", title: "Nothing here", text: `Nobody uses <b class="msg-name">stripes.lol/${name}</b> yet.` }), 404);
+    return htmlResponse(P.messagePage({ user: viewer, status: "404", title: "This name is free", text: `<b class="msg-name">stripes.lol/${name}</b> isn't taken yet. It can be yours in under a minute.`, action: { href: `/signup?name=${encodeURIComponent(name)}`, label: "Claim this name" } }), 404);
+  }
   if (row.banned) return htmlResponse(P.messagePage({ user: viewer, title: "Page unavailable", text: "This page was removed for breaking the rules." }), 410);
 
   const theme = themeOf(row);
@@ -295,6 +315,10 @@ async function api(req, env, url, path, method) {
       return signup(req, env, body);
     case "POST /api/login":
       return login(req, env, body);
+    case "POST /api/login/code":
+      return loginCode(req, env, body);
+    case "POST /api/signup-discord":
+      return signupDiscord(req, env, body);
     case "POST /api/logout":
       await endSession(req, env);
       return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0) });
@@ -317,12 +341,20 @@ async function api(req, env, url, path, method) {
       return saveProfile(env, user, body);
     case "POST /api/password":
       return changePassword(env, user, body);
+    case "POST /api/discord/unlink":
+      return unlinkDiscord(env, user);
+    case "POST /api/discord/two-step":
+      return setTwoStep(env, user, body);
     case "POST /api/account/delete":
       return deleteAccount(env, user, body);
     case "POST /api/upload/start":
       return startUpload(env, user, body);
     case "POST /api/custom":
       return saveCustom(env, user, body);
+    case "GET /api/videos":
+      return videoSearch(env, user, url);
+    case "POST /api/videos/use":
+      return useVideo(env, user, body);
     case "POST /api/premium/checkout": {
       if (user.premium) return fail(400, "You already have premium.");
       if (!checkoutReady(env)) return fail(503, "Checkout isn't switched on yet.");
@@ -383,7 +415,7 @@ async function signup(req, env, body) {
   let id;
   if (existing && !existing.pass_hash) {
     // A reserved name (the owner's). Only the claim code unlocks it.
-    if (!env.OWNER_CLAIM || !safeEqual(String(body.claim || ""), env.OWNER_CLAIM)) return fail(409, "That name is reserved.", { needsClaim: true });
+    if (!env.OWNER_CLAIM || !safeEqual(String(body.claim || ""), env.OWNER_CLAIM)) return fail(409, "That name is reserved for the site owner. If that is you, enter your claim code below.", { needsClaim: true });
     await env.DB.prepare("UPDATE users SET pass_hash = ?, pass_salt = ? WHERE id = ?").bind(hash, salt, existing.id).run();
     id = existing.id;
   } else {
@@ -402,12 +434,133 @@ async function login(req, env, body) {
   if (!(await allow(env, `login:${networkOf(clientIp(req))}`, 20, 900)) || !(await allow(env, `login-user:${username}`, 10, 900))) {
     return fail(429, "Too many tries. Wait 15 minutes.");
   }
-  const row = await env.DB.prepare("SELECT id, pass_hash, pass_salt, banned FROM users WHERE username = ?").bind(username).first();
+  const row = await env.DB.prepare("SELECT id, username, pass_hash, pass_salt, banned, discord_id, tfa FROM users WHERE username = ?").bind(username).first();
   const hash = row?.pass_hash ? await hashPassword(String(body.password || ""), row.pass_salt) : await hashPassword("x", "dummy-salt");
   if (!row?.pass_hash || !safeEqual(hash, row.pass_hash)) return fail(401, "Wrong name or password.");
   if (row.banned) return fail(403, "This account is banned.");
+  if (row.tfa && row.discord_id) {
+    const ticket = await startCode(env, row);
+    if (!ticket) return fail(503, "We couldn't DM your code on Discord. Use Continue with Discord to log in instead.");
+    return json({ ok: false, twoStep: true, ticket });
+  }
   const token = await createSession(env, row.id);
   return json({ ok: true, username }, 200, { "set-cookie": sessionCookie(token) });
+}
+
+async function loginCode(req, env, body) {
+  if (!(await allow(env, `login-code:${networkOf(clientIp(req))}`, 30, 900))) return fail(429, "Too many tries. Wait 15 minutes.");
+  const res = await checkCode(env, body.ticket, body.code);
+  if (res.error) return fail(401, res.error, res.restart ? { restart: true } : {});
+  const row = await env.DB.prepare("SELECT id, username, banned FROM users WHERE id = ?").bind(res.userId).first();
+  if (!row) return fail(401, "Log in again.", { restart: true });
+  if (row.banned) return fail(403, "This account is banned.");
+  const token = await createSession(env, row.id);
+  return json({ ok: true, username: row.username }, 200, { "set-cookie": sessionCookie(token) });
+}
+
+// ---------- Continue with Discord ----------
+
+const STATE_COOKIE = "dstate";
+// Discord only accepts the exact callback address registered for the app, so it comes from PUBLIC_ORIGIN when set.
+const siteOrigin = (env, url) => (env.PUBLIC_ORIGIN || url.origin).replace(/\/+$/, "");
+const cookie = (name, value, path, maxAge) => `${name}=${value}; Path=${path}; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+
+function goTo(url, to, cookies = []) {
+  const h = new Headers({ location: url.origin + to, "cache-control": "no-store" });
+  for (const c of cookies) h.append("set-cookie", c);
+  return new Response(null, { status: 302, headers: h });
+}
+
+function discordStart(env, url, user) {
+  if (!discordReady(env)) {
+    return htmlResponse(P.messagePage({ user, status: "503", title: "Discord sign-in isn't switched on yet", text: "Log in with your name and password for now.", action: { href: user ? "/dashboard#settings" : "/login", label: user ? "Back to settings" : "Log in" } }), 503);
+  }
+  const mode = url.searchParams.get("mode") === "link" ? "link" : "login";
+  if (mode === "link" && !user) return redirect(url, "/login");
+  const state = mode + "." + randomId(24);
+  return new Response(null, {
+    status: 302,
+    headers: { location: authorizeUrl(env, siteOrigin(env, url), state), "set-cookie": cookie(STATE_COOKIE, state, "/auth/discord", 600), "cache-control": "no-store" },
+  });
+}
+
+async function discordCallback(req, env, url, user) {
+  const clear = cookie(STATE_COOKIE, "", "/auth/discord", 0);
+  const saved = readCookie(req, STATE_COOKIE) || "";
+  const state = url.searchParams.get("state") || "";
+  const linking = saved.startsWith("link.");
+  const back = linking ? "/dashboard#settings" : "/login";
+  const oops = (status, title, text) =>
+    htmlResponse(P.messagePage({ user, status: String(status), title, text, action: { href: back, label: linking ? "Back to settings" : "Back to log in" } }), status, { "set-cookie": clear });
+  if (!discordReady(env)) return redirect(url, "/login");
+  // they pressed Cancel on Discord's screen
+  if (url.searchParams.get("error")) return goTo(url, back, [clear]);
+  if (!saved || !safeEqual(state, saved)) return oops(400, "That Discord sign-in ran out", "Start again and it'll work.");
+  if (!(await allow(env, `discord:${networkOf(clientIp(req))}`, 30, 900))) return oops(429, "Too many tries", "Wait 15 minutes, then try again.");
+  const who = await discordIdentity(env, siteOrigin(env, url), url.searchParams.get("code") || "");
+  if (!who) return oops(502, "Discord didn't answer", "Try again in a moment.");
+  const owner = await env.DB.prepare("SELECT id, banned FROM users WHERE discord_id = ?").bind(who.id).first();
+
+  if (linking) {
+    if (!user) return goTo(url, "/login", [clear]);
+    if (owner && owner.id !== user.id) return oops(409, "That Discord is already linked", "It's linked to a different stripes.lol page. Unlink it there first.");
+    await env.DB.prepare("UPDATE users SET discord_id = ?, discord_name = ? WHERE id = ?").bind(who.id, who.name, user.id).run();
+    return goTo(url, "/dashboard?linked=discord#settings", [clear]);
+  }
+  if (owner) {
+    if (owner.banned) return oops(403, "This account is banned", "It can't be used to log in.");
+    const token = await createSession(env, owner.id);
+    return goTo(url, "/dashboard", [clear, sessionCookie(token)]);
+  }
+  // no page yet: pick a name next
+  const pend = await startPending(env, who);
+  return goTo(url, "/signup?discord=1", [clear, cookie("dpend", pend, "/", 900)]);
+}
+
+async function signupDiscord(req, env, body) {
+  const pendToken = readCookie(req, "dpend");
+  const pending = await readPending(env, pendToken);
+  if (!pending) return fail(400, "Your Discord sign-in ran out. Press Continue with Discord again.", { restart: true });
+  const username = String(body.username || "").toLowerCase().trim();
+  if (!NAME.test(username)) return fail(400, "Names are 1-20 letters, numbers or underscores.");
+  if (RESERVED.has(username) || (await env.DB.prepare("SELECT 1 FROM users WHERE username = ?").bind(username).first())) return fail(409, "That name is taken.");
+  if (await env.DB.prepare("SELECT 1 FROM users WHERE discord_id = ?").bind(pending.discord_id).first()) {
+    await endPending(env, pendToken);
+    return fail(409, "That Discord already has a page. Log in with Discord instead.", { restart: true });
+  }
+  if (!(await allow(env, `signup:${networkOf(clientIp(req))}`, 5, 3600))) return fail(429, "Too many sign-ups from your network. Try again in an hour.");
+  // "!" never matches a password hash, so this account can only log in through Discord until it sets a password
+  const row = await env.DB.prepare(
+    "INSERT INTO users (username, display_name, pass_hash, pass_salt, created_at, links, theme, discord_id, discord_name) VALUES (?, ?, '!', ?, ?, '[]', ?, ?, ?) RETURNING id"
+  ).bind(username, username, newSalt(), now(), JSON.stringify(DEFAULT_THEME), pending.discord_id, pending.discord_name).first();
+  await endPending(env, pendToken);
+  const token = await createSession(env, row.id);
+  const h = new Headers({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  h.append("set-cookie", sessionCookie(token));
+  h.append("set-cookie", cookie("dpend", "", "/", 0));
+  return new Response(JSON.stringify({ ok: true, username }), { headers: h });
+}
+
+const hasPassword = (user) => !!user.pass_hash && user.pass_hash !== "!";
+
+async function unlinkDiscord(env, user) {
+  if (!hasPassword(user)) return fail(400, "Set a password first, or you'd have no way to log in.");
+  await env.DB.prepare("UPDATE users SET discord_id = NULL, discord_name = NULL, tfa = 0 WHERE id = ?").bind(user.id).run();
+  return json({ ok: true });
+}
+
+async function setTwoStep(env, user, body) {
+  if (!body.on) {
+    await env.DB.prepare("UPDATE users SET tfa = 0 WHERE id = ?").bind(user.id).run();
+    return json({ ok: true, on: false });
+  }
+  if (!user.discord_id) return fail(400, "Link your Discord first.");
+  if (!hasPassword(user)) return fail(400, "You log in with Discord, so there's no password to protect. Set a password first.");
+  if (!botReady(env)) return fail(503, "Two-step login isn't switched on for the site yet.");
+  const sent = await sendDm(env, user.discord_id, `Two-step login is now on for **stripes.lol/${user.username}**. From now on, logging in with your password needs a code from this chat.`);
+  if (!sent) return fail(400, "We couldn't DM you. Join the stripes.lol Discord and allow DMs from server members, then try again.");
+  await env.DB.prepare("UPDATE users SET tfa = 1 WHERE id = ?").bind(user.id).run();
+  return json({ ok: true, on: true });
 }
 
 async function usage(env, userId) {
@@ -427,8 +580,8 @@ async function me(env, user) {
   const { results: clicks } = user.premium
     ? await env.DB.prepare("SELECT url, SUM(n) AS n FROM link_clicks WHERE profile_id = ? AND day >= ? GROUP BY url ORDER BY n DESC LIMIT 25").bind(user.id, since).all()
     : { results: [] };
-  const rank = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE banned = 0 AND views > ?").bind(user.views).first();
-  const total = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
+  const rank = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE banned = 0 AND (views > ? OR (views = ? AND id < ?))").bind(user.views, user.views, user.id).first(); // same order as the leaderboard page: views, then who joined first
+  const total = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE banned = 0").first();
   return json({
     daily,
     span,
@@ -445,7 +598,12 @@ async function me(env, user) {
       is_admin: !!user.is_admin,
       views: user.views,
       created_at: user.created_at,
+      hasPassword: hasPassword(user),
+      discord: user.discord_id ? { name: user.discord_name || "" } : null,
+      twoStep: !!user.tfa,
     },
+    discordReady: discordReady(env),
+    twoStepReady: botReady(env),
     theme: themeOf(user),
     custom: parseJson(user.custom, null),
     links: parseJson(user.links, []),
@@ -453,6 +611,7 @@ async function me(env, user) {
     used: await usage(env, user.id),
     limits: limits(env, !!user.premium),
     storage: usingR2(env) ? "r2" : "kv",
+    videoLibrary: libraryReady(env),
     checkout: checkoutReady(env),
   });
 }
@@ -479,10 +638,12 @@ async function saveProfile(env, user, body) {
 }
 
 async function changePassword(env, user, body) {
-  const old = await hashPassword(String(body.old || ""), user.pass_salt);
-  if (!safeEqual(old, user.pass_hash)) return fail(401, "Current password is wrong.");
+  if (hasPassword(user)) {
+    const old = await hashPassword(String(body.old || ""), user.pass_salt);
+    if (!safeEqual(old, user.pass_hash)) return fail(401, "Current password is wrong.");
+  }
   const pw = String(body.new || "");
-  if (pw.length < 8 || pw.length > 200) return fail(400, "Use at least 8 characters.");
+  if (pw.length < 8 || pw.length > 200) return fail(400, "Use a password of 8 to 200 characters.");
   const salt = newSalt();
   await env.DB.prepare("UPDATE users SET pass_hash = ?, pass_salt = ? WHERE id = ?").bind(await hashPassword(pw, salt), salt, user.id).run();
   await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id).run();
@@ -491,8 +652,10 @@ async function changePassword(env, user, body) {
 }
 
 async function deleteAccount(env, user, body) {
-  const hash = await hashPassword(String(body.password || ""), user.pass_salt);
-  if (!safeEqual(hash, user.pass_hash)) return fail(401, "Password is wrong.");
+  if (hasPassword(user)) {
+    const hash = await hashPassword(String(body.password || ""), user.pass_salt);
+    if (!safeEqual(hash, user.pass_hash)) return fail(401, "Password is wrong.");
+  } else if (String(body.password || "").toLowerCase().trim() !== user.username) return fail(401, "Type your username to confirm.");
   if (user.id === OWNER_ID) return fail(400, "The owner account can't be deleted here.");
   const { results } = await env.DB.prepare("SELECT * FROM files WHERE user_id = ?").bind(user.id).all();
   for (const f of results) await removeFile(env, f);
@@ -519,11 +682,13 @@ async function startUpload(env, user, body) {
   const size = Math.floor(Number(body.size) || 0);
   let type = String(body.type || "application/octet-stream").split(";")[0].trim().toLowerCase() || "application/octet-stream";
   if (type === "audio/x-m4a") type = "audio/mp4";
+  if (type === "audio/mp3") type = "audio/mpeg"; // some systems report these names for ordinary MP3 and WAV files
+  if (type === "audio/x-wav" || type === "audio/wave" || type === "audio/vnd.wave") type = "audio/wav";
   // Browsers rarely know a font's type, so go by the file extension.
   if (kind === "font") type = FONT_EXT[String(body.name || "").toLowerCase().split(".").pop()] || "unknown";
   const lim = limits(env, !!user.premium);
   if (size <= 0) return fail(400, "That file is empty.");
-  if (kind !== "file" && !MEDIA_TYPES[kind].test(type)) return fail(415, "That file type isn't allowed here.");
+  if (kind !== "file" && !MEDIA_TYPES[kind].test(type)) return fail(415, kind === "music" ? "Use an MP3, M4A, AAC, OGG or WAV file." : kind === "font" ? "Use a .woff2, .woff, .ttf or .otf font." : kind === "bg" || kind === "art" ? "Use a PNG, JPEG, GIF or WebP picture, or an MP4 or WebM video." : kind === "cursor" ? "Use a PNG, GIF or WebP picture." : "Use a PNG, JPEG, GIF or WebP picture.");
   if (kind === "cursor" && size > 512 * 1024) return fail(413, "Cursors can be up to 512 KB.");
   if (kind === "badge" && size > 1024 * 1024) return fail(413, "Badge icons can be up to 1 MB.");
   if (kind === "font" && size > 5 * 1048576) return fail(413, "Fonts can be up to 5 MB.");
@@ -539,7 +704,7 @@ async function startUpload(env, user, body) {
   const used = await usage(env, user.id);
   if (used + size > lim.total) {
     const left = Math.max(0, lim.total - used);
-    return fail(413, `Not enough space: you have ${(left / 1048576).toFixed(1)} MB of your 1 GB left.`);
+    return fail(413, `Not enough space: you have ${(left / 1048576).toFixed(1)} MB of your ${user.premium ? "5" : "1"} GB left.${user.premium ? "" : " Premium gives you 5 GB."}`);
   }
   if (kind === "music") {
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM files WHERE user_id = ? AND kind = 'music'").bind(user.id).first();
@@ -547,7 +712,7 @@ async function startUpload(env, user, body) {
     if (n.n >= max) return fail(413, `You can have up to ${max} songs${user.premium ? "" : " (10 with Premium)"}. Delete one first.`);
   }
   const pending = await env.DB.prepare("SELECT COUNT(*) AS n FROM uploads WHERE user_id = ?").bind(user.id).first();
-  if (pending.n >= 6) return fail(429, "Finish your other uploads first.");
+  if (pending.n >= 6) return fail(429, "Too many uploads are still unfinished. They clear within a day, then you can upload again.");
   const id = randomId(10);
   const chunks = Math.ceil(size / CHUNK);
   await env.DB.prepare("INSERT INTO uploads (id, user_id, kind, name, type, size, chunks, next, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)")
@@ -557,10 +722,10 @@ async function startUpload(env, user, body) {
 }
 
 async function putChunk(req, env, up, n) {
-  if (n !== up.next) return fail(409, `Expected piece ${up.next}.`, { next: up.next });
+  if (n !== up.next) return fail(409, "That upload got out of step. Choose the file again.", { next: up.next });
   const expected = n === up.chunks - 1 ? up.size - CHUNK * (up.chunks - 1) : CHUNK;
   const data = await req.arrayBuffer();
-  if (data.byteLength !== expected) return fail(400, "That piece was cut off. Retrying should fix it.");
+  if (data.byteLength !== expected) return fail(400, "That part of the file didn't arrive in full. Choose the file again.");
   await put(env, `f/${up.id}/${n}`, data, up.kind === "file" ? "application/octet-stream" : up.type);
   await env.DB.prepare("UPDATE uploads SET next = next + 1 WHERE id = ? AND next = ?").bind(up.id, n).run();
   return json({ ok: true, next: n + 1 });
@@ -598,6 +763,60 @@ async function finishUpload(env, user, up) {
     if (kind !== "avatar") await env.DB.prepare("UPDATE users SET theme = ? WHERE id = ?").bind(JSON.stringify(theme), user.id).run();
   }
   return json({ ok: true, id, url: kind === "file" ? `/f/${id}` : `/m/${id}` });
+}
+
+// ---------- Premium video library ----------
+
+async function videoSearch(env, user, url) {
+  if (!user.premium) return fail(403, "The video library is a Premium feature.");
+  if (!libraryReady(env)) return fail(503, "The video library isn't switched on yet.");
+  if (!(await allow(env, `vsearch:${user.id}`, 150, 3600))) return fail(429, "That's a lot of searching. Try again in a little while.");
+  try {
+    return json(await searchVideos(env, url));
+  } catch (e) {
+    return fail(e.status || 502, e.status ? e.message : "The video library isn't answering right now. Try again soon.");
+  }
+}
+
+async function useVideo(env, user, body) {
+  if (!user.premium) return fail(403, "The video library is a Premium feature.");
+  if (!libraryReady(env)) return fail(503, "The video library isn't switched on yet.");
+  const vid = Math.floor(Number(body.id) || 0);
+  if (vid <= 0) return fail(400, "Pick a video first.");
+  if (!(await allow(env, `vuse:${user.id}`, 20, 3600))) return fail(429, "You've switched videos a lot. Try again in an hour.");
+  // the old background is replaced, so its space counts as free
+  const old = await env.DB.prepare("SELECT COALESCE(SUM(size), 0) AS n FROM files WHERE user_id = ? AND kind = 'bg'").bind(user.id).first();
+  const room = limits(env, true).total - (await usage(env, user.id)) + Number(old?.n || 0);
+  let got;
+  try {
+    got = await fetchVideo(env, vid, room, CHUNK, (key, data) => put(env, key, data, "video/mp4"), () => randomId(10));
+  } catch (e) {
+    if (e.partial) await removeChunks(env, e.partial.fid, e.partial.chunks);
+    return fail(e.status || 502, e.status ? e.message : "Couldn't get that video. Try another one.");
+  }
+  try {
+    await env.DB.prepare("INSERT INTO files (id, user_id, kind, name, type, size, created_at, public, chunks) VALUES (?, ?, 'bg', ?, 'video/mp4', ?, ?, 0, ?)")
+      .bind(got.id, user.id, got.name, got.size, now(), got.chunks)
+      .run();
+  } catch (e) {
+    await removeChunks(env, got.id, got.chunks);
+    return fail(500, "Couldn't save that video. Try again.");
+  }
+  // Read the theme fresh, so changes saved during the download are kept.
+  const fresh = await env.DB.prepare("SELECT theme FROM users WHERE id = ?").bind(user.id).first();
+  const theme = themeOf(fresh || user);
+  Object.assign(theme, { background: "upload", bgFile: got.id });
+  await env.DB.prepare("UPDATE users SET theme = ? WHERE id = ?").bind(JSON.stringify(theme), user.id).run();
+  // The new video replaces the old background, like an upload does. Whatever the theme points at
+  // now is kept, so two quick picks can't leave the page pointing at a deleted file.
+  const now2 = await env.DB.prepare("SELECT theme FROM users WHERE id = ?").bind(user.id).first();
+  const keep = themeOf(now2 || user).bgFile || got.id;
+  const { results } = await env.DB.prepare("SELECT * FROM files WHERE user_id = ? AND kind = 'bg' AND id != ?").bind(user.id, keep).all();
+  for (const f of results) {
+    await removeFile(env, f);
+    await env.DB.prepare("DELETE FROM files WHERE id = ?").bind(f.id).run();
+  }
+  return json({ ok: true, id: got.id, url: `/m/${got.id}` });
 }
 
 async function deleteFile(env, file) {

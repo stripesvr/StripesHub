@@ -18,10 +18,13 @@
   // Workers AI: Llama Guard checks Premium custom code for hate, sexual content and threats.
   "ai": { "binding": "AI" },
   "vars": {
-    "TURNSTILE_SITEKEY": ""
+    "TURNSTILE_SITEKEY": "",
+    // the Discord sign-in callback is PUBLIC_ORIGIN + /auth/discord/callback
+    "PUBLIC_ORIGIN": "https://stripes.lol"
   },
   // Secrets (set with `wrangler secret put`): VIEW_SECRET, OWNER_CLAIM,
-  // optional TURNSTILE_SECRET, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET.
+  // optional TURNSTILE_SECRET, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, PIXABAY_KEY,
+  // DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN.
   // stripes.lol and www point straight at this Worker.
   "routes": [
     { "pattern": "stripes.lol", "custom_domain": true },

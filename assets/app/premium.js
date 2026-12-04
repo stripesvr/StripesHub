@@ -9,7 +9,7 @@
       .then(function (r) { return r.json(); })
       .then(function (res) {
         if (res.url) location.href = res.url;
-        else { err.textContent = res.error || "Checkout failed."; buy.disabled = false; }
+        else { err.textContent = res.error || "We couldn't open checkout just now. Nothing has been charged. Try again in a minute."; buy.disabled = false; }
       })
       .catch(function () { err.textContent = "Couldn't reach the server."; buy.disabled = false; });
   });

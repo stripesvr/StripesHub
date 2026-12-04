@@ -479,7 +479,7 @@
   // ---------- premium ----------
 
   function premiumPane(el) {
-    var perks = ["Premium badge", "Up to 10 songs on shuffle", "8 extra fonts", "Typewriter lines", "Rainbow, shimmer & sparkle names", "Your own enter text", "Custom badge text", "Stronger blur", "20 links", "10× storage"];
+    var perks = ["Premium badge", "Up to 10 songs on shuffle", "8 extra fonts", "Typewriter lines", "Rainbow, shimmer & sparkle names", "Your own enter text", "Custom badge text", "Stronger blur", "20 links", "5 GB of storage", "Background video library"];
     el.innerHTML = '<div class="narrow-pane">' + h("Premium") +
       '<div class="plan hot" style="width:auto"><span class="tag">One-time</span><h3>' + I.gem + 'Premium</h3><p class="price">$5 <small>once</small></p><p class="once">No subscription, ever.</p>' +
       '<ul class="perks">' + perks.map(function (x) { return "<li>" + I.check + x + "</li>"; }).join("") + "</ul>" +

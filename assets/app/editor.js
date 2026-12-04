@@ -9,9 +9,12 @@
   // ---------- constants ----------
 
   var DISCORD = "https://discord.gg/2JjQejAbnU";
+  // Wording follows the device: you tap a phone, you click a mouse.
+  var TOUCH = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+  var TAP = TOUCH ? "Tap" : "Click", tapWord = TOUCH ? "tap" : "click";
   var FONTS = { Comfortaa: 0, Inter: 0, Quicksand: 0, Poppins: 0, Montserrat: 0, "Space Grotesk": 0, "JetBrains Mono": 1, Pacifico: 0, VT323: 1, "Press Start 2P": 1 };
   var EFFECTS = [["none", "None", 0], ["glow", "Glow", 0], ["rainbow", "Rainbow", 0], ["shimmer", "Shimmer", 0], ["sparkle", "Sparkle", 0], ["gradient", "Gradient", 0], ["neon", "Neon", 1], ["glitch", "Glitch", 1], ["wave", "Wave", 1]];
-  var PREMIUM_PERKS = ["Your own HTML & CSS: design the page any way you like", "Cinematic 3D and glitch intros", "Animated Premium badge", "All 6 background effects (rain, matrix, embers…)", "All 4 cursor trails", "Spin & pulse avatar rings", "Neon, glitch & wave name effects", "Neon link buttons", "Link click stats and 30-day views", "Gold name on the leaderboard", "Up to 10 songs on shuffle", "Pixel and code fonts", "4 typewriter lines", "Badge with your own icon", "Hide the stripes.lol tag", "25 links"];
+  var PREMIUM_PERKS = ["5 GB of storage instead of 1 GB", "A built-in video library you can search", "Your own HTML & CSS: design the page any way you like", "Every intro, including 3D and glitch", "All background effects and cursor trails", "Neon, glitch and wave name effects", "An animated badge and a gold name", "Link click stats and 30-day views", "25 links and 10 songs on shuffle", "Hide the stripes.lol tag"];
   // Premium options free users can try in their preview before buying. key -> list of premium values.
   var TRY = { effect: ["neon", "glitch", "wave"], rowStyle: ["neon"], particles: ["rain", "fireflies", "matrix", "embers"], trail: ["comet", "bubbles", "pixels"], ring: ["spin", "pulse"], intro: ["cinematic", "glitch"] };
   var FREE_DEFAULT = { effect: "none", rowStyle: "glass", particles: "none", trail: "none", ring: "none", intro: "fade" };
@@ -46,7 +49,7 @@
   // Sidebar: [group, [[page, label, icon]]]
   var NAV = [
     ["General", [["overview", "Overview", "home"], ["analytics", "Analytics", "chart"]]],
-    ["Customize", [["profile", "Profile", "user"], ["appearance", "Appearance", "palette"], ["intro", "Intro", "film"], ["effects", "Effects", "spark"], ["links", "Links", "link"], ["music", "Music", "music"]]],
+    ["Customise", [["profile", "Profile", "user"], ["appearance", "Appearance", "palette"], ["intro", "Intro", "film"], ["effects", "Effects", "spark"], ["links", "Links", "link"], ["music", "Music", "music"]]],
     ["Extras", [["code", "Custom code", "code"], ["files", "Files", "file"]]],
     ["Account", [["premium", "Premium", "gem"], ["settings", "Settings", "gear"]]],
   ];
@@ -56,13 +59,13 @@
     profile: ["Profile", "Your picture, banner, name, bio and badges."],
     appearance: ["Appearance", "Layout, colours, background, fonts and buttons."],
     intro: ["Intro", "What visitors see when they open your page."],
-    effects: ["Effects", "Particles, cursor trails, avatar rings and tilt."],
+    effects: ["Effects", "Background effects, cursor trails, avatar rings and tilt."],
     links: ["Links", "Social icons, link buttons and the sub gate."],
     music: ["Music", "Songs that play once visitors enter."],
     code: ["Custom code", "Your own HTML and CSS, checked for safety."],
     files: ["Files", "Your storage and share links."],
     premium: ["Premium", "$5 once. Everything below, forever."],
-    settings: ["Settings", "Password, session and your account."],
+    settings: ["Settings", "Password, Discord, session and your account."],
   };
   var WITH_PREVIEW = { profile: 1, appearance: 1, intro: 1, effects: 1, links: 1, music: 1, code: 1 };
   var OLD_TABS = { page: "profile", style: "appearance", layout: "appearance", media: "profile", gate: "links", account: "settings" };
@@ -86,6 +89,7 @@
     ["Background colour", "appearance", "#set-colours", "color"],
     ["Second colour", "appearance", "#set-colours", "gradient color accent2"],
     ["Background picture or video", "appearance", "#set-bg", "wallpaper upload mp4 gif image"],
+    ["Video library", "appearance", "#vl-open", "pixabay background video stock search free premium library"],
     ["Darken background", "appearance", "#set-bg", "dim brightness"],
     ["Glass opacity & blur", "appearance", "#set-bg", "card transparency blur"],
     ["Font", "appearance", "#set-text", "typeface upload custom font"],
@@ -125,6 +129,7 @@
     ["Leaderboard rank", "analytics", "#set-rank", "rank top"],
     ["Get Premium", "premium", "", "upgrade buy pay"],
     ["Change password", "settings", "#set-password", "security"],
+    ["Discord and two-step login", "settings", "#set-discord", "2fa two factor otp code security link"],
     ["Log out", "settings", "#set-session", "sign out"],
     ["Delete account", "settings", "#set-delete", "remove"],
     ["Setup walkthrough", "settings", "#set-setup", "onboarding start again help"],
@@ -171,6 +176,9 @@
     menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
     dots: svg('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'),
     chev: svg('<path d="m9 6 6 6-6 6"/>'),
+    up: svg('<path d="m6 15 6-6 6 6"/>'),
+    down: svg('<path d="m6 9 6 6 6-6"/>'),
+    minus: svg('<path d="M5 12h14"/>'),
     back: svg('<path d="M19 12H5"/><path d="m11 6-6 6 6 6"/>'),
     play: svg('<path d="M7 4v16l13-8z"/>'),
     expand: svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>'),
@@ -205,17 +213,42 @@
     var t = $(".ed-toast");
     if (!t) { t = document.createElement("div"); t.className = "ed-toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
     t.textContent = msg; t.classList.toggle("bad", !!bad); t.classList.add("show");
-    clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove("show"); }, 2800);
+    clearTimeout(t._h); // longer messages and errors stay up long enough to read
+    t._h = setTimeout(function () { t.classList.remove("show"); }, Math.min(8000, Math.max(bad ? 4200 : 2800, String(msg).length * 70)));
   }
   function api(method, path, body) {
     return fetch(path, { method: method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined, credentials: "same-origin" })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || "Something went wrong (" + r.status + ")"); return d; }); });
+      .catch(function () { var e = new Error("Can't reach stripes.lol. Check your connection."); e.offline = true; throw e; })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) { var e = new Error(r.status === 401 && (!d.error || d.error === "Log in first.") ? "Your session has ended. Log in again to keep editing." : d.error || "Something went wrong on our side. Try again in a moment."); e.status = r.status; throw e; } return d; }); });
+  }
+  // Would the server keep this as a link? (same rule as cleanUrl in src/theme.js)
+  function okLink(v) {
+    v = String(v || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+    if (!v) return false;
+    if (/^[^\s@/:]+@[^\s@/]+$/.test(v)) return false; // an email address needs the Email link type
+    if (/^\/(?!\/)[\w\-./?=&#%]*$/.test(v)) return true;
+    if (!/^[a-z]+:/i.test(v)) v = "https://" + v;
+    try { var u = new URL(v); return ["http:", "https:", "mailto:"].indexOf(u.protocol) !== -1 && (u.protocol === "mailto:" || u.hostname.indexOf(".") !== -1); } catch (e) { return false; }
   }
   function media(kind) { return state.files.filter(function (f) { return f.kind === kind; }); }
   function prem() { return !!state.user.premium; }
   function avatarSrc(a) { return !a ? "" : a.indexOf("/assets/") === 0 ? a : "/m/" + encodeURIComponent(a); }
   function link() { return location.origin + "/" + state.user.username; }
-  function copyLink() { if (navigator.clipboard) navigator.clipboard.writeText(link()); toast("Link copied"); }
+  // Copies text and only says so when it worked; falls back to the old selection trick where the clipboard API is blocked.
+  function copyText(text, okMsg) {
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      if (ok) toast(okMsg); else toast("Couldn't copy. Select the text and copy it.", true);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { toast(okMsg); }, fallback);
+    else fallback();
+  }
+  function copyLink() { copyText(link(), "Link copied"); }
   function share() {
     if (navigator.share) navigator.share({ title: state.user.display_name || state.user.username, url: link() }).catch(function () {});
     else copyLink();
@@ -308,16 +341,34 @@
         // Keep what's being typed; only take the server's cleaned values for things it changed.
         var trying = {};
         Object.keys(tried).forEach(function (k) { trying[k] = state.theme[k]; });
-        state.theme = Object.assign(state.theme, res.theme, trying);
-        setStatus("All changes saved", "ok");
+        // If something changed while this save was on its way, keep the newer values: the next save sends them.
+        if (!queued && !saveTimer) state.theme = Object.assign(state.theme, res.theme, trying);
+        if (queued || saveTimer) setStatus("Saving…", "wait"); else setStatus("All changes saved", "ok");
         if (res.locked && res.locked.length) toast("Some settings need Premium, so they weren't saved.", true);
         if (needsReload) { needsReload = false; reloadPreview(); }
         drawSide();
       })
-      .catch(function (e) { setStatus("Not saved", "bad"); toast(e.message, true); })
+      .then(function () { saveTries = 0; unsaved = false; })
+      .catch(function (e) {
+        setStatus("Not saved", "bad");
+        unsaved = true;
+        // No connection: keep the changes and try again by itself, a little later each time.
+        if (e.offline && saveTries < 6) {
+          if (!saveTries) toast("No connection. Your changes are kept and will save when you're back online.", true);
+          setStatus("Waiting for connection…", "bad");
+          saveTries++;
+          clearTimeout(saveTimer);
+          saveTimer = setTimeout(save, 2500 * saveTries);
+          return;
+        }
+        if (!e.offline) saveTries = 0;
+        toast(e.message, true);
+      })
       .finally(function () { saving = false; if (queued) { queued = false; save(); } });
   }
-  window.addEventListener("beforeunload", function (e) { if (saving || saveTimer) { e.preventDefault(); e.returnValue = ""; } });
+  var saveTries = 0, unsaved = false; // unsaved: the last save failed, so leaving the page would lose edits
+  window.addEventListener("online", function () { if (saveTries) { saveTries = 1; save(); } });
+  window.addEventListener("beforeunload", function (e) { if (saving || saveTimer || unsaved) { e.preventDefault(); e.returnValue = ""; } });
 
   // ---------- preview ----------
 
@@ -332,7 +383,7 @@
   }
   function playIntro() {
     var t = state.theme;
-    if (matchMedia("(max-width: 1060px)").matches && !$(".pv-modal")) document.body.classList.add("show-preview");
+    if (matchMedia("(max-width: 1180px)").matches && !$(".pv-modal")) document.body.classList.add("show-preview");
     frames().forEach(function (f) {
       if (f.contentWindow) f.contentWindow.postMessage({ type: "stripes-intro", style: t.intro, text: t.introText, speed: t.introSpeed }, location.origin);
     });
@@ -351,20 +402,32 @@
     if ($(".pv-modal")) return;
     var m = document.createElement("div");
     m.className = "pv-modal";
-    m.innerHTML = '<div class="pv-modal-in"><header><b>Preview</b><span>How visitors see stripes.lol/' + esc(state.user.username) + '</span><button class="ed-btn" id="big-intro">' + I.play + 'Play intro</button><button class="icon-btn" id="big-close" title="Close (Esc)">' + I.x + '</button></header>' +
+    m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-label", "Full-size preview");
+    m.innerHTML = '<div class="pv-modal-in"><header><b>Preview</b><span>How visitors see stripes.lol/' + esc(state.user.username) + '</span><button class="ed-btn" id="big-intro">' + I.play + 'Play intro</button><button class="icon-btn" id="big-close" title="Close (Esc)" aria-label="Close preview">' + I.x + '</button></header>' +
       '<iframe class="pv-frame" title="Full-size preview" src="/' + esc(state.user.username) + '?preview=1"></iframe></div>';
     document.body.appendChild(m);
     requestAnimationFrame(function () { m.classList.add("show"); });
     m.addEventListener("click", function (e) { if (e.target === m) closeBig(); });
     $("#big-close", m).addEventListener("click", closeBig);
     $("#big-intro", m).addEventListener("click", playIntro);
+    $("#big-close", m).focus({ preventScroll: true });
   }
   function closeBig() {
     var m = $(".pv-modal");
     if (!m) return;
     m.classList.remove("show");
+    var opener = $("#pv-big"); if (opener && m.contains(document.activeElement)) opener.focus({ preventScroll: true });
     setTimeout(function () { if (m.parentNode) m.parentNode.removeChild(m); }, 250);
   }
+
+  // Escape backs out of whatever is open on top: big preview, account menu, phone drawer or phone preview.
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    closeBig();
+    var menu = $("#me-menu");
+    if (menu) menu.hidden = true;
+    document.body.classList.remove("side-open", "show-preview");
+  });
 
   // ---------- uploads (chunked, with progress) ----------
 
@@ -385,7 +448,9 @@
             drawUploads();
           }, 0).then(function () { n++; return next(); });
         }
-        return next().then(function () { return api("POST", "/api/upload/" + start.id + "/finish"); });
+        return next().then(function () { return api("POST", "/api/upload/" + start.id + "/finish"); })
+          // a failed upload is thrown away now, so it does not count against storage or block the next one
+          .catch(function (e) { api("DELETE", "/api/upload/" + start.id).catch(function () {}); throw e; });
       })
       .then(function (res) {
         item.pct = 100; drawUploads();
@@ -464,29 +529,26 @@
         }).join("") + "</div>";
       }).join("") + "</nav>" +
       '<div class="dz-foot">' +
-      '<button class="dz-setup" id="setup-chip" type="button"><span class="dz-ring" id="setup-ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15"/><circle class="v" cx="18" cy="18" r="15"/></svg></span><span class="dz-setup-t"><b>Get started</b><small id="setup-n"></small></span>' + I.chev + "</button>" +
-      (prem() ? "" : '<a class="dz-unlock" href="#premium" data-page="premium">' + I.gem + "<span>Unlock Premium</span><b>$5</b></a>") +
       '<div class="dz-me"><span class="dz-av">' + avatarHtml() + '</span><span class="dz-me-t"><b>' + esc(u.display_name || u.username) + "</b><small>@" + esc(u.username) + " · UID " + u.id + '</small></span><button class="icon-btn" id="me-btn" type="button" title="More" aria-haspopup="menu">' + I.dots + "</button>" +
       '<div class="dz-menu" id="me-menu" role="menu" hidden>' +
       '<a role="menuitem" href="/' + esc(u.username) + '" target="_blank" rel="noopener">' + I.ext + "Open my page</a>" +
       '<button role="menuitem" type="button" data-act="copy">' + I.copy + "Copy my link</button>" +
-      '<button role="menuitem" type="button" data-act="share">' + I.share + "Share</button>" +
+      (navigator.share ? '<button role="menuitem" type="button" data-act="share">' + I.share + "Share</button>" : "") +
       '<a role="menuitem" href="' + DISCORD + '" target="_blank" rel="noopener">' + I.chat + "Help on Discord</a>" +
       '<button role="menuitem" type="button" data-act="logout" class="bad">' + I.logout + "Log out</button></div></div>" +
       "</div></aside>" +
       '<div class="dz-scrim" id="scrim"></div>' +
       '<main class="dz-main">' +
-      '<header class="dz-head"><button class="icon-btn dz-burger" id="burger" type="button" title="Menu">' + I.menu + "</button>" +
+      '<header class="dz-head"><button class="icon-btn dz-burger" id="burger" type="button" title="Menu" aria-label="Menu" aria-expanded="false">' + I.menu + "</button>" +
       '<div class="dz-title"><h1 id="pg-title"></h1><p id="pg-sub"></p></div>' +
-      '<div class="dz-actions"><span id="save-state" class="save-state ok">' + I.check + "<span>All changes saved</span></span>" +
+      '<div class="dz-actions"><span id="save-state" class="save-state ok" role="status">' + I.check + "<span>All changes saved</span></span>" +
       '<button class="icon-btn" id="undo" type="button" title="Undo (Ctrl+Z)" disabled>' + I.undo + "</button>" +
-      '<button class="ed-btn dz-copy" id="copy-link" type="button" title="Copy your link">' + I.copy + "<span>stripes.lol/" + esc(u.username) + "</span></button>" +
-      '<a class="ed-btn primary" href="/' + esc(u.username) + '" target="_blank" rel="noopener">' + I.ext + "<span>View page</span></a></div></header>" +
+      '<a class="ed-btn" href="/' + esc(u.username) + '" target="_blank" rel="noopener">' + I.ext + "<span>View page</span></a></div></header>" +
       '<div class="try-bar" id="try-bar" hidden>' + I.gem + '<span>You\'re trying <b></b>.<i class="try-note"> Only you can see it.</i></span><button class="ed-btn ghost" type="button" id="try-off">Remove</button><a class="ed-btn primary" href="#premium" data-page="premium">Keep it · $5</a></div>' +
       '<div class="dz-body" id="dz-body"><section class="ed-pane dz-pane" id="pane"></section>' +
       '<aside class="ed-preview" id="pv"><div class="pv-bar"><span class="pv-live"><i></i>Live preview</span><button class="pv-btn" id="pv-intro" type="button">' + I.play + 'Play intro</button><button class="pv-btn icon" id="pv-big" type="button" title="Bigger preview">' + I.expand + "</button></div>" +
       '<div class="phone"><div class="phone-notch"></div><iframe class="pv-frame" id="preview" title="Live preview of your page" src="/' + esc(u.username) + '?preview=1"></iframe></div>' +
-      '<p class="ed-preview-note">Click anything in the preview to edit it.</p></aside></div>' +
+      '<p class="ed-preview-note">' + TAP + ' anything in the preview to edit it.</p></aside></div>' +
       "</main>" +
       '<button class="ed-fab" id="show-preview" type="button"><span class="fab-open">' + I.phone + 'Preview</span><span class="fab-close">' + I.x + "Close</span></button>" +
       '<div id="uploads" class="ed-uploads"></div>';
@@ -496,7 +558,6 @@
       if (a && root.contains(a)) { e.preventDefault(); go(a.dataset.page); }
     });
     $("#open-search").addEventListener("click", openSearch);
-    $("#copy-link").addEventListener("click", copyLink);
     $("#undo").addEventListener("click", undo);
     $("#try-off").addEventListener("click", function () {
       // Put every tried Premium setting back to what it was before the try.
@@ -504,15 +565,21 @@
       drawTryBar(); drawPane(); changed(true);
       toast("Removed the Premium preview");
     });
-    $("#burger").addEventListener("click", function () { document.body.classList.toggle("side-open"); });
+    $("#burger").addEventListener("click", function () {
+      var open = document.body.classList.toggle("side-open");
+      // opening the menu from the keyboard lands on the current page's entry
+      if (open) setTimeout(function () { var cur = $(".dz-item.on"); if (cur) cur.focus({ preventScroll: true }); }, 60);
+    });
+    // The menu also closes from the backdrop, Escape and picking a page, so read its state off the body.
+    if (window.MutationObserver) new MutationObserver(function () { var b = document.getElementById("burger"); if (!b) return; var isOpen = document.body.classList.contains("side-open"); b.setAttribute("aria-expanded", isOpen ? "true" : "false"); var side = $(".dz-side"); if (!isOpen && side && side.contains(document.activeElement) && b.offsetParent) b.focus({ preventScroll: true }); }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
     $("#scrim").addEventListener("click", function () { document.body.classList.remove("side-open"); });
     $("#show-preview").addEventListener("click", function () { document.body.classList.toggle("show-preview"); });
     $("#pv").addEventListener("click", function (e) { if (e.target.id === "pv") document.body.classList.remove("show-preview"); });
     $("#pv-intro").addEventListener("click", playIntro);
     $("#pv-big").addEventListener("click", openBig);
-    $("#setup-chip").addEventListener("click", function () { jump("overview", "#set-finish"); });
     var menu = $("#me-menu");
-    $("#me-btn").addEventListener("click", function (e) { e.stopPropagation(); menu.hidden = !menu.hidden; });
+    $("#me-btn").setAttribute("aria-label", "Account menu");
+    $(".dz-me").addEventListener("click", function (e) { if (menu.contains(e.target)) return; e.stopPropagation(); menu.hidden = !menu.hidden; });
     document.addEventListener("click", function (e) { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; });
     menu.addEventListener("click", function (e) {
       var b = e.target.closest("[data-act]");
@@ -530,7 +597,7 @@
 
   // Sidebar: highlight the page, setup progress.
   function drawSide() {
-    $$(".dz-item").forEach(function (a) { var on = a.dataset.page === page; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    $$(".dz-item").forEach(function (a) { var on = a.dataset.page === page; a.classList.toggle("on", on); if (on) { a.setAttribute("aria-current", "page"); var nav = a.closest(".dz-nav"); if (nav && nav.scrollHeight > nav.clientHeight) { var ar = a.getBoundingClientRect(), nr = nav.getBoundingClientRect(); if (ar.top < nr.top) nav.scrollTop -= nr.top - ar.top + 8; else if (ar.bottom > nr.bottom) nav.scrollTop += ar.bottom - nr.bottom + 8; } } else a.removeAttribute("aria-current"); });;
     var s = steps(), done = s.filter(function (x) { return x[1]; }).length;
     var chip = $("#setup-chip");
     if (chip) {
@@ -555,7 +622,7 @@
     document.body.classList.remove("side-open", "show-preview");
     document.body.classList.toggle("no-preview", !WITH_PREVIEW[p]);
     $("#pg-title").textContent = PAGES[p][0];
-    $("#pg-sub").textContent = PAGES[p][1];
+    $("#pg-sub").textContent = p === "premium" && state.user && state.user.premium ? "You have Premium. Everything below is yours." : PAGES[p][1];
     document.title = PAGES[p][0] + " · stripes.lol dashboard";
     drawSide();
     if (!same) { drawPane(); window.scrollTo({ top: 0, behavior: first ? "auto" : "smooth" }); }
@@ -571,15 +638,18 @@
       box.classList.remove("flash"); void box.offsetWidth; box.classList.add("flash");
       var input = f.matches("input,textarea") ? f : $("input:not([type=checkbox]):not([type=range]):not([type=file]), textarea", f);
       if (input && !input.disabled) setTimeout(function () { input.focus({ preventScroll: true }); }, 350);
+      else if (f.matches("button")) setTimeout(function () { f.focus({ preventScroll: true }); }, 350);
     }, 80);
   }
 
   function drawPane() {
     var el = $("#pane");
+    var hadFocus = el.contains(document.activeElement);
     el.classList.remove("in");
     ({ overview: overviewPane, analytics: analyticsPane, profile: profilePane, appearance: appearancePane, intro: introPane, effects: effectsPane, links: linksPane, music: musicPane, code: codePane, files: filesPane, premium: premiumPane, settings: settingsPane })[page](el);
     void el.offsetWidth;
     el.classList.add("in");
+    if (hadFocus && !el.contains(document.activeElement)) { el.tabIndex = -1; el.focus({ preventScroll: true }); }
     drawUploads();
   }
 
@@ -589,16 +659,18 @@
     return '<section class="ed-card' + (cls ? " " + cls : "") + '"' + (id ? ' id="' + id + '"' : "") + "><header><h2>" + title + "</h2>" + (note ? "<p>" + note + "</p>" : "") + "</header>" + body + "</section>";
   }
   function seg(key, options) {
-    return '<div class="seg" role="radiogroup">' + options.map(function (o) {
+    return '<div class="seg" role="group">' + options.map(function (o) {
       var lock = TRY[key] && TRY[key].indexOf(o[0]) !== -1 && !prem();
       return '<button type="button" class="seg-b' + (state.theme[key] === o[0] ? " on" : "") + '" data-seg="' + key + '" data-v="' + o[0] + '">' + o[1] + (lock ? ' <em class="try">Try</em>' : "") + "</button>";
     }).join("") + "</div>";
   }
   function range2(key, label, min, max, unit) {
-    return '<label class="ed-field">' + label + ' <small><b id="' + key + '-v">' + state.theme[key] + "</b>" + unit + '</small><input type="range" min="' + min + '" max="' + max + '" data-r="' + key + '" value="' + state.theme[key] + '"></label>';
+    var v = state.theme[key];
+    return '<div class="ed-field rng-field"><span class="rng-top"><label for="rng-' + key + '">' + label + '</label><span class="rng-val"><b id="' + key + '-v">' + v + "</b>" + unit + "</span></span>" +
+      '<span class="rng"><input type="range" id="rng-' + key + '" min="' + min + '" max="' + max + '" data-r="' + key + '" data-unit="' + unit + '" value="' + v + '"><span class="rng-tip" aria-hidden="true">' + v + unit + "</span></span></div>";
   }
   function toggle(key, label, sub, locked) {
-    return '<label class="ed-toggle' + (locked ? " locked" : "") + '"><span>' + label + (locked ? premTag() : "") + (sub ? "<small>" + sub + "</small>" : "") + '</span><span class="switch"><input type="checkbox" data-t="' + key + '"' + (state.theme[key] ? " checked" : "") + (locked ? " disabled" : "") + "><i></i></span></label>";
+    return '<label class="ed-toggle' + (locked ? " locked" : "") + '"><span>' + label + (locked ? premTag() : "") + (sub ? "<small>" + sub + "</small>" : "") + '</span><span class="switch"><input type="checkbox" data-t="' + key + '"' + (state.theme[key] && !locked ? " checked" : "") + (locked ? " disabled" : "") + "><i></i></span></label>";
   }
   function textIn(key, label, max, placeholder, small) {
     return '<label class="ed-field">' + label + (small ? " <small>" + small + "</small>" : "") + '<input data-x="' + key + '" maxlength="' + max + '" value="' + esc(state.theme[key]) + '" placeholder="' + esc(placeholder || "") + '"></label>';
@@ -644,10 +716,12 @@
     ["dragleave", "drop"].forEach(function (ev) { zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.remove("over"); }); });
     zone.addEventListener("drop", function (e) { uploadMany(e.dataTransfer.files, kind); });
   }
+  // a button about to be switched off hands the keyboard to the pane, so focus is not lost
+  function keepFocus(b) { var el = $("#pane"); if (el && document.activeElement === b) { el.tabIndex = -1; el.focus({ preventScroll: true }); } }
   function wireDeletes(el) {
     $$("[data-del]", el).forEach(function (b) {
       b.addEventListener("click", function () {
-        b.disabled = true;
+        keepFocus(b); b.disabled = true;
         api("DELETE", "/api/files/" + b.dataset.del).then(function () { toast("Removed"); return refresh(); }).catch(function (e) { b.disabled = false; toast(e.message, true); });
       });
     });
@@ -670,12 +744,14 @@
       btn.addEventListener("click", function (e) {
         e.stopPropagation();
         var open = d.classList.contains("open");
-        $$(".dd.open").forEach(function (o) { o.classList.remove("open"); });
+        $$(".dd.open").forEach(shutDD);
         if (!open) d.classList.add("open");
+        btn.setAttribute("aria-expanded", open ? "false" : "true");
       });
       $$(".dd-opt", d).forEach(function (o) {
         o.addEventListener("click", function () {
           d.classList.remove("open");
+          btn.setAttribute("aria-expanded", "false"); btn.focus({ preventScroll: true });
           $$(".dd-opt", d).forEach(function (x) { x.classList.toggle("on", x === o); });
           btn.querySelector("span").textContent = o.querySelector("span").textContent;
           btn.style.fontFamily = o.style.fontFamily;
@@ -684,7 +760,73 @@
       });
     });
   }
-  document.addEventListener("click", function (e) { if (!e.target.closest || !e.target.closest(".dd")) $$(".dd.open").forEach(function (o) { o.classList.remove("open"); }); });
+  document.addEventListener("click", function (e) { if (!e.target.closest || !e.target.closest(".dd")) $$(".dd.open").forEach(shutDD); });
+  // closing a dropdown always updates what it reports to screen readers
+  function shutDD(o) { o.classList.remove("open"); var b = $(".dd-btn", o); if (b) b.setAttribute("aria-expanded", "false"); }
+  // Show / Hide on a password box
+  document.addEventListener("click", function (e) {
+    var eye = e.target.closest && e.target.closest("[data-eye]");
+    if (!eye) return;
+    var box = document.getElementById(eye.getAttribute("data-eye"));
+    if (!box) return;
+    var show = box.type === "password";
+    box.type = show ? "text" : "password";
+    eye.textContent = show ? "Hide" : "Show";
+    eye.setAttribute("aria-label", show ? "Hide password" : "Show password");
+    eye.setAttribute("aria-pressed", show ? "true" : "false");
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") $$(".dd.open").forEach(function (o) { shutDD(o); var b = $(".dd-btn", o); if (b) b.focus(); }); });
+
+  // Upload buttons are labels around a hidden file input. Make them reachable and usable from the keyboard.
+  function uploadLabels() {
+    $$("label").forEach(function (l) {
+      if (l.hasAttribute("tabindex") || !l.querySelector('input[type="file"]')) return;
+      l.setAttribute("tabindex", "0");
+      l.setAttribute("role", "button");
+    });
+  }
+  // Sliders fill up to the thumb, so the value reads at a glance.
+  function paintRange(r) {
+    var min = parseFloat(r.min) || 0, max = parseFloat(r.max || "100"), v = parseFloat(r.value) || 0;
+    var pc = max > min ? String(Math.max(0, Math.min(1, (v - min) / (max - min)))) : "0";
+    r.style.setProperty("--p", pc);
+    var w = r.parentElement;
+    if (w && w.classList.contains("rng")) {
+      w.style.setProperty("--p", pc);
+      var tip = w.querySelector(".rng-tip");
+      if (tip) tip.textContent = r.value + (r.dataset.unit || "");
+    }
+  }
+  function paintRanges() { $$('input[type="range"]').forEach(paintRange); }
+  document.addEventListener("input", function (e) { if (e.target && e.target.type === "range") paintRange(e.target); }, true);
+  // Option buttons show the picked one with a highlight; mirror that as aria-pressed so it is announced too.
+  var PICKS = "button.seg-b, button.dd-opt, button.lay, button[data-fx], button[data-intro], button[data-mode], button.sw, button[data-ob-c], button[data-ob-lay]";
+  function markPicks(scope) {
+    var list = scope.querySelectorAll ? Array.prototype.slice.call(scope.querySelectorAll(PICKS)) : [];
+    if (scope.matches && scope.matches(PICKS)) list.push(scope);
+    for (var i = 0; i < list.length; i++) {
+      var want = list[i].classList.contains("on") ? "true" : "false";
+      if (list[i].getAttribute("aria-pressed") !== want) list[i].setAttribute("aria-pressed", want);
+    }
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(function (muts) {
+      for (var i = 0; i < muts.length; i++) {
+        var m = muts[i];
+        if (m.type === "attributes") { if (m.target.matches && m.target.matches(PICKS)) markPicks(m.target.parentNode || document); }
+        else for (var j = 0; j < m.addedNodes.length; j++) if (m.addedNodes[j].nodeType === 1) markPicks(m.addedNodes[j]);
+      }
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+  }
+  var labelTimer = 0;
+  new MutationObserver(function () { clearTimeout(labelTimer); labelTimer = setTimeout(function () { uploadLabels(); paintRanges(); }, 60); }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var l = e.target;
+    if (!l || l.tagName !== "LABEL" || l.getAttribute("role") !== "button") return;
+    var input = l.querySelector('input[type="file"]');
+    if (input) { e.preventDefault(); input.click(); }
+  });
 
   // ---------- colour picker (saturation/brightness square, hue strip, hex) ----------
 
@@ -703,10 +845,18 @@
     if (!picker) {
       picker = document.createElement("div");
       picker.className = "cp-pop";
-      picker.innerHTML = '<div class="cp-sv"><i></i></div><div class="cp-hue"><i></i></div><div class="cp-row"><span class="cp-prev"></span><span class="cp-hash">#</span><input class="cp-hex" maxlength="6" spellcheck="false" aria-label="Hex colour"></div>';
+      picker.innerHTML = '<div class="cp-sv"><i></i></div><div class="cp-hue"><i></i></div><div class="cp-row"><span class="cp-prev"></span><span class="cp-hash">#</span><input class="cp-hex" maxlength="6" spellcheck="false" aria-label="Hex colour"></div>' +
+        '<div class="swatches">' + SWATCHES.map(function (c) { return '<button type="button" class="sw" data-v="' + c + '" style="--c:' + c + '" title="' + c.toUpperCase() + '" aria-label="' + c.toUpperCase() + '"></button>'; }).join("") + "</div>";
       document.body.appendChild(picker);
+      picker.addEventListener("click", function (e) {
+        var sw = e.target.closest && e.target.closest(".sw");
+        if (sw) { picker._hsv = hexToHsv(sw.dataset.v); picker._sync(true); }
+      });
       document.addEventListener("pointerdown", function (e) { if (picker.classList.contains("show") && !picker.contains(e.target) && !e.target.closest(".cp-btn")) picker.classList.remove("show"); });
       document.addEventListener("keydown", function (e) { if (e.key === "Escape") picker.classList.remove("show"); });
+      // It is pinned to the screen, so close it when the page scrolls away underneath.
+      window.addEventListener("scroll", function (e) { if (picker.classList.contains("show") && !picker.contains(e.target) && !(picker._hold > Date.now())) picker.classList.remove("show"); }, true);
+      window.addEventListener("resize", function () { picker.classList.remove("show"); });
       function drag(area, fn) {
         area.addEventListener("pointerdown", function (e) {
           area.setPointerCapture(e.pointerId);
@@ -731,18 +881,28 @@
       $(".cp-hue i", picker).style.left = (c.h / 360) * 100 + "%";
       $(".cp-prev", picker).style.background = hex;
       if (!fromHex) $(".cp-hex", picker).value = hex.slice(1);
+      $$(".sw", picker).forEach(function (s) { s.classList.toggle("on", s.dataset.v === hex); });
       if (emit) onChange(hex);
     };
     picker._sync(false);
-    var r = btn.getBoundingClientRect();
-    picker.style.left = Math.min(window.innerWidth - 252, Math.max(12, r.left)) + "px";
-    picker.style.top = Math.min(window.innerHeight - 270, r.bottom + 8) + "px";
+    // Open under the button, or above it when there is no room below.
+    var r = btn.getBoundingClientRect(), h = picker.offsetHeight, w = picker.offsetWidth;
+    var top = r.bottom + 8;
+    var over = top + h - (window.innerHeight - 12);
+    if (over > 0 && r.top - h - 8 < 76) {
+      // No room below, and above it would cover the top bar: scroll the page up just enough instead.
+      picker._hold = Date.now() + 400; window.scrollBy({ top: over, left: 0, behavior: "instant" });
+      r = btn.getBoundingClientRect();
+      top = r.bottom + 8;
+    }
+    if (top + h > window.innerHeight - 12) top = r.top - h - 8;
+    picker.style.left = Math.min(window.innerWidth - w - 12, Math.max(12, r.left)) + "px";
+    picker.style.top = Math.max(12, Math.min(window.innerHeight - h - 12, top)) + "px";
     picker.classList.add("show");
   }
   function colorBtn(key, label) {
     var t = state.theme;
-    return '<div class="cp-wrap"><button type="button" class="cp-btn" data-c="' + key + '" data-value="' + esc(t[key]) + '"><i style="background:' + esc(t[key]) + '"></i><span><b>' + label + "</b><code>" + esc(t[key].toUpperCase()) + "</code></span></button>" +
-      '<div class="swatches">' + SWATCHES.map(function (c) { return '<button type="button" class="sw" data-sw="' + key + '" data-v="' + c + '" style="--c:' + c + '" title="' + c + '"></button>'; }).join("") + "</div></div>";
+    return '<button type="button" class="cp-btn" data-c="' + key + '" data-value="' + esc(t[key]) + '" aria-haspopup="dialog"><i style="background:' + esc(t[key]) + '"></i><span><b>' + label + "</b><code>" + esc(t[key].toUpperCase()) + "</code></span>" + I.down + "</button>";
   }
   function wireColors(el) {
     function setColor(key, hex) {
@@ -752,7 +912,6 @@
       changedKey(key);
     }
     $$(".cp-btn", el).forEach(function (b) { b.addEventListener("click", function () { openPicker(b, function (hex) { setColor(b.dataset.c, hex); }); }); });
-    $$("[data-sw]", el).forEach(function (b) { b.addEventListener("click", function () { setColor(b.dataset.sw, b.dataset.v); }); });
   }
 
   // ---------- Overview ----------
@@ -768,6 +927,7 @@
       ["Set a background", t.background !== "none", "appearance", "#set-bg"],
       ["Choose an intro", t.intro !== "fade" || t.enterText !== "Click to Enter...", "intro", "#set-intro"],
       ["Add a song", media("music").length > 0 || (t.music && t.music.length > 0), "music", "#set-songs"],
+      ["Get to 5 views" + ((u.views || 0) < 5 ? " (" + (u.views || 0) + " so far)" : ""), (u.views || 0) >= 5, "overview", ".ov-link [data-ov=copy]"],
     ];
   }
   function lastDays(n, offset) {
@@ -777,44 +937,34 @@
     return total;
   }
   function overviewPane(el) {
-    var u = state.user, t = state.theme, p = prem();
+    var u = state.user, p = prem();
     var s = steps(), done = s.filter(function (x) { return x[1]; }).length;
     var wk = lastDays(7), prevWk = lastDays(7, 7);
     var trend = prevWk ? Math.round(((wk - prevWk) / prevWk) * 100) : wk ? 100 : 0;
     var clicks = (state.clicks || []).reduce(function (a, r) { return a + r.n; }, 0);
-    var since = u.created_at ? new Date(u.created_at * 1000).toLocaleDateString("en-US", { month: "short", year: "numeric" }) : "";
+    var left = s.filter(function (x) { return !x[1]; });
     el.innerHTML =
-      '<section class="ov-hero">' +
-      '<div class="ov-link"><p>Your page is live at</p><h2><span>stripes.lol/</span>' + esc(u.username) + "</h2>" +
-      '<div class="row-btns"><button class="ed-btn primary" type="button" data-ov="copy">' + I.copy + 'Copy link</button><button class="ed-btn" type="button" data-ov="share">' + I.share + 'Share</button><a class="ed-btn ghost" href="/' + esc(u.username) + '" target="_blank" rel="noopener">' + I.ext + "Open</a></div></div>" +
-      '<div class="ov-me"><span class="ov-av">' + avatarHtml() + "</span><b>" + esc(u.display_name || u.username) + "</b><small>@" + esc(u.username) + "</small>" +
-      '<div class="ov-me-meta"><span><em>UID</em>#' + num(u.id) + "</span><span><em>Since</em>" + esc(since) + "</span><span><em>Plan</em>" + (p ? '<i class="gold">Premium</i>' : "Free") + "</span></div></div>" +
+      '<section class="ov-link">' +
+      '<div><p>Your page</p><h2><span>stripes.lol/</span>' + esc(u.username) + "</h2></div>" +
+      '<div class="row-btns"><button class="ed-btn primary" type="button" data-ov="copy">' + I.copy + 'Copy link</button>' + (navigator.share ? '<button class="ed-btn" type="button" data-ov="share">' + I.share + "Share</button>" : "") + '<a class="ed-btn" href="/' + esc(u.username) + '" target="_blank" rel="noopener">' + I.ext + "Open</a></div>" +
       "</section>" +
-      '<div class="ed-stats ov-stats">' +
-      stat(I.eye, num(u.views), "Total views") +
-      stat(I.trend, num(wk), "Views this week", prevWk || wk ? '<i class="' + (trend >= 0 ? "up" : "down") + '">' + (trend >= 0 ? "+" : "") + trend + "%</i>" : "") +
-      stat(I.trophy, "#" + num(state.rank), "On the leaderboard", '<i class="dim">of ' + num(state.totalUsers) + "</i>") +
-      (p ? stat(I.cursor, num(clicks), "Link clicks · " + state.span + " days") : stat(I.link, state.links.length + "/" + state.limits.links, "Links used")) +
+      '<div class="ov-nums">' +
+      num3(num(u.views), "Total views") +
+      num3(num(wk), "Views this week", prevWk || wk ? '<i class="' + (trend >= 0 ? "up" : "down") + '">' + (trend >= 0 ? "+" : "") + trend + "%</i>" : "") +
+      num3("#" + num(state.rank), "On the leaderboard", '<i class="dim">of ' + num(state.totalUsers) + "</i>") +
+      (p ? num3(num(clicks), "Link clicks, " + state.span + " days") : "") +
       "</div>" +
-      '<div class="ov-grid">' +
-      card("Finish your page",
-        '<div class="ov-prog"><i style="width:' + Math.round((done / s.length) * 100) + '%"></i></div><p class="ov-prog-n"><b>' + Math.round((done / s.length) * 100) + "%</b> complete · " + done + " of " + s.length + "</p>" +
-        '<div class="ov-steps">' + s.map(function (x) { return '<button type="button" class="ov-step' + (x[1] ? " done" : "") + '" data-jump="' + x[2] + '" data-focus="' + x[3] + '"><span class="tick">' + I.check + "</span><span>" + x[0] + "</span>" + (x[1] ? "" : I.chev) + "</button>"; }).join("") + "</div>",
-        "", "set-finish") +
-      card("Quick actions",
-        '<div class="ov-actions">' +
-        qa("appearance", "", I.palette, "Change the look", "Colours, background, layout") +
-        qa("links", "#set-add", I.link, "Add a link", "Paste any link, icons are automatic") +
-        qa("intro", "#set-intro", I.film, "Pick an intro", "Cinematic, title card, zoom…") +
-        qa("music", "#set-songs", I.music, "Add music", "Plays after people enter") +
-        qa("analytics", "", I.chart, "See your stats", "Views and link clicks") +
-        (p ? qa("code", "", I.code, "Custom code", "Your own HTML & CSS") : '<button type="button" class="qa gold" data-jump="premium" data-focus=""><span class="qa-i">' + I.gem + "</span><span><b>Get Premium</b><small>$5 once, keep it forever</small></span>" + I.chev + "</button>") +
-        "</div>") +
-      "</div>" +
-      card("Views, last 14 days", chart(14), '<a href="#analytics" data-page="analytics">See all stats</a>');
+      (left.length
+        ? card("Finish your page",
+          '<div class="ov-prog" role="progressbar" aria-valuemin="0" aria-valuemax="' + s.length + '" aria-valuenow="' + done + '" aria-label="Setup progress"><i style="width:' + Math.round((done / s.length) * 100) + '%"></i></div><p class="ov-prog-n">' + done + " of " + s.length + " done</p>" +
+          '<div class="ov-steps">' + left.map(function (x) { return '<button type="button" class="ov-step" data-jump="' + x[2] + '" data-focus="' + x[3] + '"><span class="tick"></span><span>' + x[0] + "</span>" + I.chev + "</button>"; }).join("") + "</div>",
+          "", "set-finish")
+        : "") +
+      card("Views, last 14 days", chart(14), '<a href="#analytics" data-page="analytics">All stats</a>');
     $$("[data-ov]", el).forEach(function (b) { b.addEventListener("click", function () { if (b.dataset.ov === "copy") copyLink(); else share(); }); });
     $$("[data-jump]", el).forEach(function (b) { b.addEventListener("click", function () { jump(b.dataset.jump, b.dataset.focus); }); });
   }
+  function num3(big, label, extra) { return '<div class="ov-num"><b>' + big + "</b>" + (extra || "") + "<span>" + label + "</span></div>"; }
   function stat(icon, big, label, extra) { return '<div class="ed-stat">' + icon + "<b>" + big + (extra || "") + "</b><span>" + label + "</span></div>"; }
   function qa(p, focus, icon, title, sub) { return '<button type="button" class="qa" data-jump="' + p + '" data-focus="' + focus + '"><span class="qa-i">' + icon + "</span><span><b>" + title + "</b><small>" + sub + "</small></span>" + I.chev + "</button>"; }
 
@@ -824,10 +974,12 @@
     for (var i = span - 1; i >= 0; i--) { var d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10); days.push({ d: d, n: map[d] || 0 }); }
     var max = Math.max(1, Math.max.apply(null, days.map(function (x) { return x.n; })));
     var every = span > 14 ? 5 : span > 7 ? 2 : 1;
-    return '<div class="bars" style="grid-template-columns:repeat(' + span + ',1fr)">' + days.map(function (x, i) {
+    var none = !days.some(function (x) { return x.n; });
+    return '<div class="chart' + (none ? " none" : "") + '">' + (none ? '<p class="chart-empty">' + I.eye + "<span>No views in this time yet. Share your link and they show up here.</span></p>" : "") +
+      '<div class="bars" style="grid-template-columns:repeat(' + span + ',1fr)">' + days.map(function (x, i) {
       var label = new Date(x.d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric" });
       return '<div class="bar" style="--h:' + Math.max(3, (x.n / max) * 100) + '%;--i:' + i + '" data-tip="' + label + ": " + x.n + (x.n === 1 ? " view" : " views") + '"><i></i><span>' + ((span - 1 - i) % every ? "" : x.d.slice(8)) + "</span></div>";
-    }).join("") + "</div>";
+    }).join("") + "</div></div>";
   }
 
   // ---------- Analytics ----------
@@ -846,13 +998,14 @@
     el.innerHTML =
       '<div class="an-bar"><div class="seg">' + [7, 14, 30].map(function (d) {
         var lock = d > maxSpan;
-        return '<button type="button" class="seg-b' + (range === d ? " on" : "") + '" data-range="' + d + '"' + (lock ? " disabled title=\"30 days with Premium\"" : "") + ">" + d + " days" + (lock ? " ◆" : "") + "</button>";
+        if (lock) return '<a class="seg-b locked" href="#premium" data-page="premium" title="30 days with Premium" aria-label="30 days, with Premium">' + d + " days ◆</a>";
+        return '<button type="button" class="seg-b' + (range === d ? " on" : "") + '" data-range="' + d + '">' + d + " days</button>";
       }).join("") + "</div>" + (p ? "" : '<span class="hint">30-day stats and link clicks come with <a href="#premium" data-page="premium">Premium</a>.</span>') + "</div>" +
-      '<div class="ed-stats an-stats">' +
-      stat(I.eye, num(total), "Views, last " + range + " days", prev ? '<i class="' + (trend >= 0 ? "up" : "down") + '">' + (trend >= 0 ? "+" : "") + trend + "%</i>" : "") +
-      stat(I.chart, (total / range).toFixed(total / range < 10 ? 1 : 0), "Average a day") +
-      stat(I.cal, best.n ? num(best.n) : "–", best.n ? "Best day · " + new Date(best.d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Best day") +
-      stat(I.globe, num(u.views), "All-time views") +
+      '<div class="ov-nums an-stats">' +
+      num3(num(total), "Views, last " + range + " days", prev ? '<i class="' + (trend >= 0 ? "up" : "down") + '">' + (trend >= 0 ? "+" : "") + trend + "%</i>" : "") +
+      num3(total ? (total / range).toFixed(total / range < 10 ? 1 : 0) : "0", "Average a day") +
+      num3(best.n ? num(best.n) : "–", best.n ? "Best day · " + new Date(best.d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Best day") +
+      num3(num(u.views), "All-time views") +
       "</div>" +
       card("Daily views", chart(range), "One view per visitor per day.") +
       '<div class="ov-grid">' + clicksCard() +
@@ -888,25 +1041,25 @@
     var badgeToggles = "";
     if (u.is_admin) badgeToggles += toggle("badgeOwner", '<span class="pv-badge owner">♛ Owner</span>');
     badgeToggles += toggle("badgePremium", '<span class="pv-badge premium">◆ Premium</span>', "", !p);
-    badgeToggles += toggle("showUid", '<span class="pv-badge uid">UID ' + u.id + "</span>", "Shows when someone hovers your name");
+    badgeToggles += toggle("showUid", '<span class="pv-badge uid">UID ' + u.id + "</span>", "Shows when someone hovers or taps your name");
     el.innerHTML =
       '<div class="pf-media">' +
       card("Profile picture",
         '<div class="pf-av">' + (av || u.avatar ? '<img src="' + esc(av ? "/m/" + av.id : avatarSrc(u.avatar)) + '" alt="">' : '<span class="letter">' + esc((u.display_name || u.username).slice(0, 1).toUpperCase()) + "</span>") +
-        '<div class="row-btns"><label class="ed-btn primary">' + I.upload + (av || u.avatar ? "Change" : "Upload") + '<input type="file" id="av-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden></label>' +
+        '<div class="row-btns"><label class="ed-btn">' + I.upload + (av || u.avatar ? "Change" : "Upload") + '<input type="file" id="av-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden></label>' +
         (av ? '<button class="ed-btn ghost" type="button" data-del="' + av.id + '">Remove</button>' : "") + "</div></div>" +
         seg("avatarShape", [["circle", "Circle"], ["rounded", "Rounded"], ["square", "Square"], ["hidden", "Hidden"]]) +
         range2("avatarSize", "Size", 60, 160, "%"),
         "", "set-avatar") +
       card("Banner",
         '<div class="pf-banner' + (banner ? "" : " empty") + '">' + (banner ? '<img src="/m/' + banner.id + '" alt="">' : "<span>" + I.image + "No banner yet</span>") + "</div>" +
-        '<div class="row-btns"><label class="ed-btn' + (banner ? "" : " primary") + '">' + I.upload + (banner ? "Change banner" : "Upload banner") + '<input type="file" id="banner-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden></label>' +
+        '<div class="row-btns"><label class="ed-btn">' + I.upload + (banner ? "Change banner" : "Upload banner") + '<input type="file" id="banner-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden></label>' +
         (banner ? '<button class="ed-btn ghost" type="button" data-del="' + banner.id + '">Remove</button>' : "") + "</div>" +
         '<p class="hint">A wide picture across the top of your page (about 3:1). Looks best with the Card layout.</p>',
         "", "set-banner") +
       "</div>" +
       card("About you",
-        '<div class="ed-grid2"><label class="ed-field">Display name<input data-u="display_name" maxlength="32" value="' + esc(u.display_name) + '"></label>' +
+        '<div class="ed-grid2"><label class="ed-field">Display name<input data-u="display_name" maxlength="32" placeholder="' + esc(u.username) + '" value="' + esc(u.display_name) + '"></label>' +
         '<label class="ed-field">Username<input value="' + esc(u.username) + '" disabled></label></div>' +
         '<label class="ed-field">Bio <small id="bio-n">' + (u.bio || "").length + "/300</small><textarea data-u=\"bio\" maxlength=\"300\" rows=\"3\" placeholder=\"A line or two about you\">" + esc(u.bio) + "</textarea></label>",
         "", "set-bio") +
@@ -915,13 +1068,13 @@
         '<div class="ed-toggles">' + toggle("showJoined", "Show when you joined", "e.g. Joined Dec 2026") + "</div>",
         "Small details under your bio.", "set-info") +
       card("Typewriter",
-        '<label class="ed-field">Lines <small>' + maxLines + " lines" + (p ? "" : " · 4 with Premium") + '</small><textarea id="tw" rows="3" maxlength="260" placeholder="One line each. They type out under your name.">' + esc((t.typewriter || []).join("\n")) + "</textarea></label>",
+        '<label class="ed-field">Lines <small>Up to ' + maxLines + " lines, 60 characters each" + (p ? "" : ". 4 lines with Premium") + '</small><textarea id="tw" rows="3" maxlength="260" placeholder="One line each. They type out under your name.">' + esc((t.typewriter || []).join("\n")) + "</textarea></label>",
         "", "set-type") +
       card("Badges",
         '<div class="ed-toggles">' + badgeToggles + "</div>" +
-        '<div class="ed-grid2" style="margin-top:14px">' + textIn("badge", "Custom badge", 16, "e.g. creator") +
+        '<div class="ed-grid2">' + textIn("badge", "Custom badge", 16, "e.g. creator") +
         '<div class="ed-field">Badge icon ' + premTag() + (badgeImg ? '<div class="current mini"><img class="thumb contain" src="/m/' + badgeImg.id + '" alt=""><div><b>' + esc(badgeImg.name) + '</b></div><button class="icon-btn danger" type="button" data-del="' + badgeImg.id + '" title="Remove">' + I.trash + "</button></div>" : "") +
-        (p ? '<label class="drop slim" id="drop-badge">' + I.image + "<b>" + (badgeImg ? "Replace icon" : "Upload an icon") + '</b><span>PNG, GIF or WebP, up to 1 MB</span><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden></label>' : '<p class="hint">Upload your own badge icon with Premium.</p>') + "</div></div>",
+        (p ? '<label class="drop slim" id="drop-badge">' + I.image + "<b>" + (badgeImg ? "Replace icon" : "Upload an icon") + '</b><span>PNG, JPEG, GIF or WebP, up to 1 MB</span><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden></label>' : '<p class="hint">Upload your own badge icon with Premium.</p>') + "</div></div>",
         "Turn any badge on or off.", "set-badges");
     wire(el);
     $$("[data-u]", el).forEach(function (f) {
@@ -939,7 +1092,10 @@
     tw.addEventListener("input", function () {
       var lines = tw.value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
       if (lines.length > maxLines) toast("Up to " + maxLines + " lines" + (p ? "." : " (4 with Premium)."), true);
-      t.typewriter = lines.slice(0, maxLines); changed(true);
+      var long = lines.some(function (s) { return s.length > 60; });
+      if (long && !tw._long) toast("A line can be up to 60 characters. The rest is cut off.", true);
+      tw._long = long;
+      t.typewriter = lines.slice(0, maxLines).map(function (s) { return s.slice(0, 60); }); changed(true);
     });
   }
 
@@ -959,25 +1115,26 @@
     el.innerHTML =
       card("Layout",
         '<div class="lays">' + lay("open", "Open", "Everything floats on your background") + lay("card", "Card", "Everything sits in one glass card") + "</div>" +
-        '<div class="ed-field" style="margin-top:14px">Alignment' + '<div style="margin-top:7px">' + seg("align", [["center", "Centred"], ["left", "Left"]]) + "</div></div>",
+        '<div class="ed-field">Alignment' + '<div class="fld">' + seg("align", [["center", "Centred"], ["left", "Left"]]) + "</div></div>",
         "", "set-layout") +
       card("Colours", '<div class="ed-grid2 cols4">' + colorBtn("accent", "Accent") + colorBtn("text", "Text") + colorBtn("bg", "Background") + colorBtn("accent2", "Second colour") + "</div>",
-        "Click a colour for any shade, or pick a swatch.", "set-colours") +
+        TAP + " a colour to change it.", "set-colours") +
       card("Background",
-        '<div class="seg" role="radiogroup">' + bgChoices.map(function (c) { return '<button type="button" class="seg-b' + (t.background === c[0] ? " on" : "") + '" data-bg="' + c[0] + '"' + (c[0] === "upload" && !bg ? ' disabled title="Upload one below first"' : "") + ">" + c[1] + "</button>"; }).join("") + "</div>" +
+        '<div class="seg" role="group">' + bgChoices.map(function (c) { return '<button type="button" class="seg-b' + (t.background === c[0] ? " on" : "") + '" data-bg="' + c[0] + '"' + (c[0] === "upload" && !bg ? ' disabled title="Upload one below first"' : "") + ">" + c[1] + "</button>"; }).join("") + "</div>" +
         '<div class="bg-up">' + (bg ? current(bgThumb, bg.name, bg.id, size(bg.size)) : "") +
-        dropZone("drop-bg", bg ? "Replace background" : "Upload a picture or video", "PNG, JPG, GIF, WebP, MP4, WebM or MOV", I.image, "image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,video/quicktime,.mov,.m4v", false) + "</div>" +
-        '<div class="ed-grid3">' + range2("dim", "Darken", 0, 90, "%") + range2("card", "Glass opacity", 0, 100, "%") + range2("blur", "Glass blur", 0, 40, "px") + "</div>",
+        dropZone("drop-bg", bg ? "Replace background" : "Upload a picture or video", "PNG, JPG, GIF, WebP, MP4, WebM or MOV", I.image, "image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,video/quicktime,.mov,.m4v", false) +
+        '<button type="button" class="vl-open" id="vl-open">' + I.play + '<span><b>Video library</b><small>' + (p ? "Search thousands of free background videos" : "Pick from thousands of videos with Premium") + "</small></span>" + (p ? I.chev : '<em class="dz-pro-tag">Pro</em>') + "</button>" + "</div>" +
+        '<div class="ed-grid3 bg-sliders' + (t.background === "upload" && bg ? "" : " no-dim") + '">' + range2("dim", "Darken", 0, 90, "%") + range2("card", "Glass opacity", 0, 100, "%") + range2("blur", "Glass blur", 0, 40, "px") + "</div>",
         "", "set-bg") +
       card("Text",
         '<div class="ed-grid2"><div class="ed-field">Font' + dd("font", fontOpts, '<label class="dd-upload">' + I.upload + "<span>" + (font ? "Replace your font" : "Upload your own font") + '</span><small>.woff2 .woff .ttf .otf</small><input type="file" id="font-file" accept=".woff2,.woff,.ttf,.otf" hidden></label>') + "</div>" +
         '<div class="ed-field">Name effect' + dd("effect", EFFECTS.map(function (fx) { return [fx[0], fx[1], false, "", fx[2] && !p]; })) + "</div></div>" +
-        '<div class="ed-grid2" style="margin-top:14px">' + range2("nameSize", "Name size", 70, 160, "%") + "<div></div></div>",
+        '<div class="ed-grid2">' + range2("nameSize", "Name size", 70, 160, "%") + "<div></div></div>",
         "", "set-text") +
       card("Links & buttons",
-        '<div class="ed-field">Link button style<div style="margin-top:7px">' + seg("rowStyle", [["glass", "Glass"], ["solid", "Solid"], ["outline", "Outline"], ["minimal", "Minimal"], ["neon", "Neon"]]) + "</div></div>" +
-        '<div class="ed-grid2" style="margin-top:14px">' + range2("radius", "Corner roundness", 0, 28, "px") +
-        '<div class="ed-field">Social icons<div style="margin-top:7px">' + seg("socialStyle", [["accent", "Accent"], ["brand", "Brand"], ["mono", "Plain"]]) + "</div></div></div>",
+        '<div class="ed-field">Link button style<div class="fld">' + seg("rowStyle", [["glass", "Glass"], ["solid", "Solid"], ["outline", "Outline"], ["minimal", "Minimal"], ["neon", "Neon"]]) + "</div></div>" +
+        '<div class="ed-grid2">' + range2("radius", "Corner roundness", 0, 28, "px") +
+        '<div class="ed-field">Social icons<div class="fld">' + seg("socialStyle", [["accent", "Accent"], ["brand", "Brand"], ["mono", "Plain"]]) + "</div></div></div>",
         "", "set-rows") +
       card("Show on page",
         '<div class="ed-toggles">' +
@@ -998,11 +1155,14 @@
     var ff = $("#font-file", el);
     ff.addEventListener("change", function () { uploadMany(ff.files, "font"); ff.value = ""; });
     wireDrop(el, "drop-bg", "bg");
+    $("#vl-open", el).addEventListener("click", function () { if (prem()) openLibrary(this); else go("premium"); });
     $$("[data-bg]", el).forEach(function (b) {
       b.addEventListener("click", function () {
         t.background = b.dataset.bg;
         if (t.background === "upload" && bg) t.bgFile = bg.id;
         $$("[data-bg]", el).forEach(function (o) { o.classList.toggle("on", o === b); });
+        var bs = el.querySelector(".bg-sliders");
+        if (bs) bs.classList.toggle("no-dim", !(t.background === "upload" && bg)); // Darken only does something over a picture
         changed(true);
       });
     });
@@ -1019,12 +1179,149 @@
     ["cinematic", "Cinematic", "A 3D camera sweeps across your page"],
     ["glitch", "Glitch", "Shakes in with an RGB split"],
   ];
+  // ---------- Premium video library (Pixabay) ----------
+  function openLibrary(opener) {
+    if ($(".vl.show")) return;
+    $$(".vl").forEach(function (old) { old.remove(); }); // one still fading out
+    if (!state.videoLibrary) { toast("The video library isn't switched on yet. Check back soon.", true); return; }
+    // [search words, label, Pixabay category]
+    var TOPICS = [["", "Backgrounds", "backgrounds"], ["rain", "Rain"], ["space", "Space"], ["city night", "City"], ["", "Nature", "nature"], ["abstract", "Abstract"], ["ocean", "Ocean"], ["neon", "Neon"], ["clouds", "Clouds"], ["", "Everything"]];
+    var q = "", cat = "backgrounds", order = "popular", pageNo = 1, busy = false, chosen = null, seq = 0;
+    var m = document.createElement("div");
+    m.className = "vl";
+    m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-labelledby", "vl-title");
+    m.innerHTML =
+      '<div class="vl-in">' +
+      '<header class="vl-head"><h2 id="vl-title">Video library</h2><button class="icon-btn" type="button" id="vl-close" aria-label="Close">' + I.x + "</button></header>" +
+      '<form class="vl-search" role="search"><span class="vl-field">' + I.search + '<input type="search" id="vl-q" placeholder="Search, like rain or neon city" aria-label="Search videos" maxlength="90" autocomplete="off"></span>' +
+      '<select class="vl-order" id="vl-order" aria-label="Sort videos"><option value="popular">Popular</option><option value="latest">Newest</option></select>' +
+      '<button class="ed-btn" type="submit">Search</button></form>' +
+      '<div class="vl-topics" role="group" aria-label="Topics">' + TOPICS.map(function (t, i) { return '<button type="button" class="vl-topic' + (i ? "" : " on") + '" data-q="' + esc(t[0]) + '" data-cat="' + (t[2] || "") + '" aria-pressed="' + (i ? "false" : "true") + '">' + t[1] + "</button>"; }).join("") + "</div>" +
+      '<div class="vl-body"><p class="vl-count" id="vl-count"></p><p class="vl-status" id="vl-status" role="status"></p><div class="vl-grid" id="vl-grid"></div><button class="ed-btn vl-more" type="button" id="vl-more" hidden>Load more</button></div>' +
+      '<footer class="vl-foot"><span class="vl-credit">Videos from <a href="https://pixabay.com/videos/" target="_blank" rel="noopener">Pixabay</a>, free to use.</span>' +
+      '<span class="vl-pick" id="vl-pick" hidden><span id="vl-pick-t"></span><button class="ed-btn primary" type="button" id="vl-use">Use as background</button></span></footer>' +
+      "</div>";
+    document.body.appendChild(m);
+    document.body.classList.add("vl-open-body");
+    void m.offsetWidth; // start the fade straight away
+    m.classList.add("show");
+    var grid = $("#vl-grid", m), status = $("#vl-status", m), more = $("#vl-more", m), input = $("#vl-q", m);
+    input.focus({ preventScroll: true });
+
+    function close() {
+      document.removeEventListener("keydown", onKey, true);
+      m.classList.remove("show");
+      document.body.classList.remove("vl-open-body");
+      setTimeout(function () { if (m.parentNode) m.parentNode.removeChild(m); }, 200);
+      if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
+      else { var o = $("#vl-open"); if (o) o.focus({ preventScroll: true }); }
+    }
+    function onKey(e) {
+      if (e.key === "Escape") { e.stopPropagation(); close(); return; }
+      if (e.key !== "Tab") return;
+      var f = $$("button:not([disabled]):not([hidden]), input, a[href]", m).filter(function (x) { return x.offsetParent !== null; });
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    }
+    document.addEventListener("keydown", onKey, true);
+    m.addEventListener("click", function (e) { if (e.target === m) close(); });
+    $("#vl-close", m).addEventListener("click", close);
+
+    function mmss(n) { n = Math.round(n || 0); return Math.floor(n / 60) + ":" + ("0" + (n % 60)).slice(-2); }
+    function load(reset) {
+      if (busy && !reset) return;
+      busy = true;
+      var mine = ++seq;
+      if (reset) { pageNo = 1; grid.innerHTML = ""; pick(null); $("#vl-count", m).textContent = ""; }
+      status.textContent = "Loading…";
+      more.hidden = true;
+      api("GET", "/api/videos?q=" + encodeURIComponent(q) + (cat ? "&category=" + cat : "") + "&order=" + order + "&page=" + pageNo).then(function (d) {
+        if (mine !== seq) return;
+        busy = false;
+        status.textContent = !d.videos.length && pageNo === 1 ? "No videos found. Try another word." : "";
+        var cnt = $("#vl-count", m);
+        if (cnt) cnt.textContent = d.total ? Number(d.total).toLocaleString("en-US") + (d.total === 1 ? " video" : " videos") + (q ? " for “" + q + "”" : "") : "";
+        grid.insertAdjacentHTML("beforeend", d.videos.map(function (v) {
+          return '<button type="button" class="vl-item" data-id="' + v.id + '" data-prev="' + esc(v.preview) + '" data-user="' + esc(v.user) + '" data-page="' + esc(v.page) + '" aria-label="' + esc((v.tags.split(",")[0] || "Video") + ", " + mmss(v.duration) + (v.user ? ", by " + v.user : "")) + '">' +
+            '<img src="' + esc(v.thumb) + '" alt="" loading="lazy"><span class="vl-dur">' + mmss(v.duration) + '</span><span class="vl-tag">' + esc(v.tags.split(",")[0] || "") + "</span></button>";
+        }).join(""));
+        more.hidden = !d.more;
+      }).catch(function (e) {
+        if (mine !== seq) return;
+        busy = false;
+        status.textContent = e.message;
+      });
+    }
+    function pick(btn) {
+      if (chosen) { chosen.classList.remove("sel"); chosen.setAttribute("aria-pressed", "false"); if (chosen !== btn && !chosen.matches(":hover")) preview(chosen, false); }
+      chosen = btn;
+      $("#vl-pick", m).hidden = !btn;
+      if (!btn) return;
+      btn.classList.add("sel"); btn.setAttribute("aria-pressed", "true");
+      preview(btn, true); // phones have no hover, so the chosen video plays here
+      var who = $("#vl-pick-t", m), page = /^https:\/\/pixabay\.com\//.test(btn.dataset.page || "") ? btn.dataset.page : "";
+      who.textContent = "";
+      if (btn.dataset.user || page) {
+        var a = document.createElement(page ? "a" : "span");
+        a.textContent = btn.dataset.user ? "By " + btn.dataset.user : "View on Pixabay";
+        if (page) { a.href = page; a.target = "_blank"; a.rel = "noopener"; }
+        who.appendChild(a);
+      }
+    }
+    // a short preview plays while the pointer or keyboard is on a video
+    function preview(btn, on) {
+      var v = $("video", btn);
+      if (!on) { if (v) v.remove(); return; }
+      if (v || !btn.dataset.prev) return;
+      v = document.createElement("video");
+      v.src = btn.dataset.prev; v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.setAttribute("aria-hidden", "true");
+      btn.appendChild(v);
+      var pr = v.play(); if (pr && pr.catch) pr.catch(function () {});
+    }
+    grid.addEventListener("click", function (e) { var b = e.target.closest(".vl-item"); if (b) pick(b === chosen ? null : b); });
+    grid.addEventListener("pointerover", function (e) { var b = e.target.closest(".vl-item"); if (b && e.pointerType === "mouse") preview(b, true); });
+    grid.addEventListener("pointerout", function (e) { var b = e.target.closest(".vl-item"); if (b && b !== chosen && !b.contains(e.relatedTarget)) preview(b, false); });
+    grid.addEventListener("focusin", function (e) { var b = e.target.closest(".vl-item"); if (b) preview(b, true); });
+    grid.addEventListener("focusout", function (e) { var b = e.target.closest(".vl-item"); if (b && b !== chosen) preview(b, false); });
+    $("#vl-order", m).addEventListener("change", function () { order = this.value === "latest" ? "latest" : "popular"; load(true); });
+    more.addEventListener("click", function () { pageNo += 1; load(false); });
+    $(".vl-search", m).addEventListener("submit", function (e) {
+      e.preventDefault();
+      q = input.value.trim();
+      cat = ""; // typed words search everything
+      $$(".vl-topic", m).forEach(function (t) { var on = t.dataset.q === q && !t.dataset.cat; t.classList.toggle("on", on); t.setAttribute("aria-pressed", on ? "true" : "false"); });
+      load(true);
+    });
+    $$(".vl-topic", m).forEach(function (t) {
+      t.addEventListener("click", function () {
+        q = t.dataset.q; cat = t.dataset.cat || ""; input.value = q;
+        $$(".vl-topic", m).forEach(function (o) { o.classList.toggle("on", o === t); o.setAttribute("aria-pressed", o === t ? "true" : "false"); });
+        load(true);
+      });
+    });
+    $("#vl-use", m).addEventListener("click", function () {
+      if (!chosen) return;
+      var b = this;
+      b.disabled = true; b.textContent = "Adding…";
+      api("POST", "/api/videos/use", { id: Number(chosen.dataset.id) }).then(function () {
+        toast("Background set");
+        close();
+        return refresh();
+      }).catch(function (e) {
+        b.disabled = false; b.textContent = "Use as background";
+        toast(e.message, true);
+      });
+    });
+    load(true);
+  }
+
   function introPane(el) {
     var t = state.theme, p = prem();
     el.innerHTML =
       card("Click to enter",
         '<div class="ed-toggles one">' + toggle("enter", "Show the enter screen", "Visitors click once before your page opens, so your music can play") + "</div>" +
-        '<label class="ed-field" style="margin-top:14px">Enter screen text<input data-x="enterText" maxlength="40" value="' + esc(t.enterText) + '" placeholder="Click to enter..."></label>',
+        '<label class="ed-field">Enter screen text<input data-x="enterText" maxlength="40" value="' + esc(t.enterText) + '" placeholder="Click to Enter..."></label>',
         "", "set-enter") +
       card("Intro",
         '<div class="ix-grid">' + INTROS.map(function (o) {
@@ -1035,12 +1332,12 @@
         '<div class="ix-play"><button class="ed-btn primary" type="button" id="ix-play">' + I.play + 'Play it in the preview</button><span class="hint">Plays after visitors click to enter' + (t.enter ? "" : ", or as soon as your page opens") + ".</span></div>",
         "", "set-intro") +
       card("Intro options",
-        '<div class="ed-grid2"><label class="ed-field">Title text <small>Title card and Cinematic</small><input data-x="introText" maxlength="40" value="' + esc(t.introText) + '" placeholder="' + esc(state.user.display_name || state.user.username) + '"></label>' +
-        '<div class="ed-field">Speed<div style="margin-top:7px">' + seg("introSpeed", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]]) + "</div></div></div>",
+        '<div class="ed-grid2"><label class="ed-field">Title text <small>Used by Title card and Cinematic</small><input data-x="introText" maxlength="40" value="' + esc(t.introText) + '" placeholder="' + esc(state.user.display_name || state.user.username) + '"></label>' +
+        '<div class="ed-field">Speed<div class="fld">' + seg("introSpeed", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]]) + "</div></div></div>",
         "", "set-introopts") +
       card("Browser tab",
         '<div class="ed-grid2"><label class="ed-field">Tab title<input data-x="tabTitle" maxlength="60" placeholder="' + esc((state.user.display_name || state.user.username) + " · stripes.lol/" + state.user.username) + '" value="' + esc(t.tabTitle) + '"></label>' +
-        '<div class="ed-field">Animation<div style="margin-top:7px">' + seg("tabAnim", [["none", "None"], ["type", "Typing"], ["scroll", "Scrolling"]]) + "</div></div></div>",
+        '<div class="ed-field">Animation<div class="fld">' + seg("tabAnim", [["none", "None"], ["type", "Typing"], ["scroll", "Scrolling"]]) + "</div></div></div>",
         "The name on your page's browser tab.", "set-tab");
     wire(el);
     $$("[data-intro]", el).forEach(function (b) {
@@ -1065,7 +1362,7 @@
       }).join("") + "</div>";
     }
     el.innerHTML =
-      (p ? "" : '<section class="ed-card fx-hero"><div>' + I.spark + "<h2>Make your page impossible to ignore</h2><p>Snow, stars, sparkle trail, glow ring and tilt are free. Ones marked <b>Try</b> are Premium: click to see them in your preview, keep them all for <b>$5 once</b>.</p></div>" +
+      (p ? "" : '<section class="ed-card fx-hero"><div>' + I.spark + "<h2>Make your page impossible to ignore</h2><p>Snow, stars, sparkle trail, glow ring and tilt are free. Ones marked <b>Try</b> are Premium: " + tapWord + " to see them in your preview, keep them all for <b class=\"nb\">$5 once</b>.</p></div>" +
         '<a class="ed-btn primary" href="#premium" data-page="premium">' + I.gem + "Get Premium</a></section>") +
       card("Background effect", tiles("particles", [["none", "None"], ["snow", "Snow"], ["rain", "Rain"], ["stars", "Stars"], ["fireflies", "Fireflies"], ["matrix", "Matrix"], ["embers", "Embers"]]), "Moves behind your page, in your accent colour.", "set-particles") +
       card("Cursor trail", tiles("trail", [["none", "None"], ["sparkle", "Sparkle"], ["comet", "Comet"], ["bubbles", "Bubbles"], ["pixels", "Pixels"]]), "Follows the mouse on computers.", "set-trail") +
@@ -1102,33 +1399,34 @@
   }
   function linksPane(el) {
     var lim = state.limits.links, s = state.theme.sub;
-    var shown = state._allBrands ? BRANDS : BRANDS.slice(0, 16);
+    var shown = state._allBrands ? BRANDS : BRANDS.slice(0, 7);
     el.innerHTML =
       card("Add a link",
-        '<form class="paste" id="paste"><span class="paste-ico" id="paste-ico">' + I.link + '</span><input id="paste-in" placeholder="Paste any link, like instagram.com/you" autocomplete="off" spellcheck="false" aria-label="Paste a link"><button class="ed-btn primary" type="submit">' + I.plus + "Add</button></form>" +
+        '<form class="paste" id="paste"><span class="paste-ico" id="paste-ico">' + I.link + '</span><input id="paste-in" maxlength="300" placeholder="' + (window.matchMedia("(max-width: 560px)").matches ? "Paste any link" : "Paste any link, like instagram.com/you") + '" autocomplete="off" spellcheck="false" inputmode="url" autocapitalize="none" autocorrect="off" enterkeyhint="done" aria-label="Paste a link"><button class="ed-btn primary" type="submit">' + I.plus + "Add</button></form>" +
         '<p class="hint" id="paste-hint">The icon is picked for you. Social links become round icons, other links become buttons.</p>' +
-        '<div class="or"><span>or pick one</span></div>' +
+        '<div class="or"><span>or start from one</span></div>' +
         '<div class="brand-grid">' + shown.map(function (b) { return '<button type="button" class="brand" data-add="' + b[0] + '" title="' + esc(b[1]) + '">' + brandIcon(b[0]) + "<span>" + esc(b[1]) + "</span></button>"; }).join("") +
-        (state._allBrands ? "" : '<button type="button" class="brand more" id="more-brands">' + I.plus + "<span>More</span></button>") + "</div>" +
+        '<button type="button" class="brand more" id="more-brands" aria-expanded="' + (state._allBrands ? "true" : "false") + '">' + (state._allBrands ? I.minus + "<span>Fewer</span>" : I.plus + "<span>More</span>") + "</button></div>" +
         '<div class="add-rows"><button type="button" class="ed-btn" data-add="link">' + I.globe + 'Link button</button><button type="button" class="ed-btn" data-add="download">' + I.dl + "Download button</button></div>",
         state.links.length + " of " + lim + " used", "set-add") +
-      '<section class="ed-card" id="set-list"><header><h2>Your links</h2><p>Drag to reorder.</p></header><ol class="link-list" id="link-list">' +
+      '<section class="ed-card" id="set-list"><header><h2>Your links</h2><p>' + (TOUCH ? "Use the arrows to reorder." : "Drag or use the arrows to reorder.") + '</p></header><ol class="link-list" id="link-list">' +
       (state.links.length ? state.links.map(function (l, i) {
         var row = l.icon === "link" || l.icon === "download";
         return '<li class="link-item" draggable="true" data-i="' + i + '">' +
           '<span class="grip" title="Drag to reorder">' + I.grip + '</span><span class="link-ico">' + brandIcon(l.icon) + "</span>" +
           '<div class="link-fields"><small class="link-kind">' + esc(BRAND[l.icon] ? BRAND[l.icon].label + " icon" : l.icon === "download" ? "Download button" : "Link button") + "</small>" +
-          '<input data-f="url" data-i="' + i + '" placeholder="' + (l.icon === "email" ? "you@example.com" : "https://…") + '" value="' + esc(l.url) + '" aria-label="Link">' +
+          '<input data-f="url" data-i="' + i + '" placeholder="' + (l.icon === "email" ? "you@example.com" : "https://…") + '" value="' + esc(l.url) + '" maxlength="300" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Link"' + (!l.url || l.icon === "email" || okLink(l.url) ? "" : ' aria-invalid="true" title="This does not look like a link yet"') + '>' +
           (row ? '<div class="ed-grid2"><input data-f="label" data-i="' + i + '" placeholder="Title" maxlength="60" value="' + esc(l.label) + '" aria-label="Title"><input data-f="desc" data-i="' + i + '" placeholder="Description (optional)" maxlength="100" value="' + esc(l.desc || "") + '" aria-label="Description"></div>' : "") +
           "</div>" +
+          '<span class="mv"><button type="button" class="mv-b" data-mv="-1" data-i="' + i + '" title="Move up" aria-label="Move up"' + (i === 0 ? " disabled" : "") + ">" + I.up + '</button><button type="button" class="mv-b" data-mv="1" data-i="' + i + '" title="Move down" aria-label="Move down"' + (i === state.links.length - 1 ? " disabled" : "") + ">" + I.down + "</button></span>" +
           '<button type="button" class="icon-btn danger" data-rm="' + i + '" title="Remove">' + I.trash + "</button></li>";
       }).join("") : '<li class="empty">No links yet. Paste one above.</li>') + "</ol></section>" +
       card("Sub gate",
-        '<label class="ed-toggle big"><span><b>Ask visitors to subscribe first</b><small>Your link buttons stay hidden until they open your link.</small></span><span class="switch"><input type="checkbox" id="sub-on"' + (s.enabled ? " checked" : "") + "><i></i></span></label>" +
+        '<label class="ed-toggle big"><span><b>Ask visitors to subscribe first</b><small>Your link buttons stay hidden until visitors open the link below.</small></span><span class="switch"><input type="checkbox" id="sub-on"' + (s.enabled ? " checked" : "") + "><i></i></span></label>" +
         '<div class="gate-fields' + (s.enabled ? "" : " off") + '">' +
-        '<label class="ed-field">Link they must open<input id="sub-url" placeholder="https://youtube.com/@you?sub_confirmation=1" maxlength="300" value="' + esc(s.url) + '"></label>' +
-        '<div class="ed-grid2"><label class="ed-field">Title<input id="sub-title" maxlength="40" value="' + esc(s.title) + '"></label><label class="ed-field">Button<input id="sub-button" maxlength="40" value="' + esc(s.button) + '"></label></div>' +
-        '<label class="ed-field">Message<textarea id="sub-text" rows="2" maxlength="160">' + esc(s.text) + "</textarea></label>" +
+        '<label class="ed-field">Link they must open<input id="sub-url" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="https://youtube.com/@you?sub_confirmation=1" maxlength="300" value="' + esc(s.url) + '"></label>' +
+        '<div class="ed-grid2"><label class="ed-field">Title<input id="sub-title" maxlength="40" placeholder="Attention" value="' + esc(s.title) + '"></label><label class="ed-field">Button<input id="sub-button" maxlength="40" placeholder="Subscribe on YouTube" value="' + esc(s.button) + '"></label></div>' +
+        '<label class="ed-field">Message<textarea id="sub-text" rows="2" maxlength="160" placeholder="Please Subscribe to my channel before continuing to my site.">' + esc(s.text) + "</textarea></label>" +
         '<p class="hint">Tip: add <code>?sub_confirmation=1</code> to a YouTube channel link to open the subscribe popup.</p></div>',
         "", "set-gate");
 
@@ -1150,7 +1448,7 @@
       $("#paste-in", el).focus();
     });
     var more = $("#more-brands", el);
-    if (more) more.addEventListener("click", function () { state._allBrands = true; linksPane(el); });
+    if (more) more.addEventListener("click", function () { state._allBrands = !state._allBrands; linksPane(el); });
     $$("[data-add]", el).forEach(function (b) {
       b.addEventListener("click", function () {
         if (state.links.length >= lim) { toast("You can have " + lim + " links" + (prem() ? "." : " (25 with Premium)."), true); return; }
@@ -1162,7 +1460,27 @@
       });
     });
     $$("[data-f]", el).forEach(function (f) {
-      f.addEventListener("input", function () { state.links[Number(f.dataset.i)][f.dataset.f] = f.value; changed(true); });
+      f.addEventListener("input", function () {
+        state.links[Number(f.dataset.i)][f.dataset.f] = f.value; changed(true);
+        if (f.dataset.f === "url") {
+          if (!f.value.trim() || state.links[Number(f.dataset.i)].icon === "email" || okLink(f.value)) { f.removeAttribute("aria-invalid"); f.removeAttribute("title"); }
+          else { f.setAttribute("aria-invalid", "true"); f.title = "This does not look like a link yet"; }
+        }
+      });
+    });
+    $$("[data-mv]", el).forEach(function (b) {
+      b.addEventListener("click", function () {
+        var from = Number(b.dataset.i), to = from + Number(b.dataset.mv);
+        if (to < 0 || to >= state.links.length) return;
+        var moved = state.links.splice(from, 1)[0];
+        state.links.splice(to, 0, moved);
+        changed(true);
+        linksPane(el);
+        // keep the keyboard on the link that moved
+        var again = el.querySelector('[data-mv="' + b.dataset.mv + '"][data-i="' + to + '"]');
+        if (again && again.disabled) again = el.querySelector('.mv-b[data-i="' + to + '"]:not([disabled])');
+        if (again) again.focus({ preventScroll: true });
+      });
     });
     $$("[data-rm]", el).forEach(function (b) {
       b.addEventListener("click", function () {
@@ -1197,9 +1515,11 @@
     Object.keys(map).forEach(function (id) {
       var f = $("#" + id, el);
       f.addEventListener(f.type === "checkbox" ? "change" : "input", function () {
-        s[map[id]] = f.type === "checkbox" ? f.checked : f.value;
+        var cur = state.theme.sub || (state.theme.sub = s); // a save swaps in a fresh object, so always write to the live one
+        cur[map[id]] = f.type === "checkbox" ? f.checked : f.value;
+        cur.enabled = $("#sub-on", el).checked; // the server switches the gate off while there is no link; the switch on screen is what counts
         if (id === "sub-on") $(".gate-fields", el).classList.toggle("off", !f.checked);
-        if (id === "sub-on" && f.checked && !s.url) toast("Add the link people must open, then it switches on.");
+        if (id === "sub-on" && f.checked && !cur.url) { toast("Add the link people must open, then it switches on."); try { $("#sub-url", el).focus({ preventScroll: true }); } catch (e) {} }
         changed(true);
       });
     });
@@ -1213,13 +1533,13 @@
     el.innerHTML =
       card("Songs",
         (songs.length ? '<ul class="songs">' + songs.map(function (s) { return '<li><span class="note">' + I.music + "</span><div><b>" + esc(s.name.replace(/\.[a-z0-9]{2,4}$/i, "")) + "</b><small>" + size(s.size) + '</small></div><button type="button" class="icon-btn danger" data-del="' + s.id + '" title="Remove">' + I.trash + "</button></li>"; }).join("") + "</ul>" : "") +
-        (t.music && t.music.length ? '<p class="hint">Plus ' + t.music.length + " songs from your site playlist.</p>" : "") +
+        (t.music && t.music.length ? '<p class="hint">Plus ' + t.music.length + (t.music.length === 1 ? " song" : " songs") + " from your site playlist.</p>" : "") +
         dropZone("drop-music", songs.length >= maxSongs ? "Song limit reached" : "Add songs", "MP3, M4A, OGG or WAV · " + songs.length + " of " + maxSongs + (p ? "" : " (10 with Premium)"), I.music, "audio/*", true),
         "Plays after visitors click to enter." + (songs.length > 1 ? " Shuffled every visit." : ""), "set-songs") +
       card("Sound",
         range2("volume", "Starting volume", 0, 100, "%") +
         '<p class="hint">Visitors can change it with the slider next to the music button.</p>' +
-        '<div class="ed-toggles one" style="margin-top:12px">' + toggle("lightning", "Lightning on the beat", "Flashes of light in your accent colour, in time with the music") + "</div>",
+        '<div class="ed-toggles one">' + toggle("lightning", "Lightning on the beat", "Flashes of light in your accent colour, in time with the music") + "</div>",
         "", "set-volume");
     wire(el);
     wireDrop(el, "drop-music", "music");
@@ -1245,12 +1565,12 @@
     var art = media("art");
     el.innerHTML =
       card("Your HTML & CSS",
-        '<div class="seg" role="radiogroup">' + [["block", "Add a section under my bio"], ["replace", "Replace my whole page"]].map(function (m) { return '<button type="button" class="seg-b' + (d.mode === m[0] ? " on" : "") + '" data-mode="' + m[0] + '">' + m[1] + "</button>"; }).join("") + "</div>" +
+        '<div class="seg" role="group">' + [["block", "Add a section under my bio"], ["replace", "Replace my whole page"]].map(function (m) { return '<button type="button" class="seg-b' + (d.mode === m[0] ? " on" : "") + '" data-mode="' + m[0] + '">' + m[1] + "</button>"; }).join("") + "</div>" +
         '<label class="ed-field code-field">HTML <small id="html-n">' + d.html.length + ' / 30,000</small><textarea id="code-html" spellcheck="false" rows="10" placeholder="&lt;div class=&quot;hello&quot;&gt;Hi!&lt;/div&gt;">' + esc(d.html) + "</textarea></label>" +
         '<label class="ed-field code-field">CSS <small id="css-n">' + d.css.length + ' / 30,000</small><textarea id="code-css" spellcheck="false" rows="10" placeholder=".hello { color: var(--accent); }">' + esc(d.css) + "</textarea></label>" +
         '<div class="row-btns"><button type="button" class="ed-btn primary" id="code-save">' + I.check + "Check & save</button>" +
         (d.html || d.css ? "" : '<button type="button" class="ed-btn" id="code-example">Insert an example</button>') +
-        '<button type="button" class="ed-btn ghost" id="code-clear">Remove custom code</button></div>' +
+        (saved.at ? '<button type="button" class="ed-btn ghost" id="code-clear">Remove custom code</button>' : "") + "</div>" +
         '<div id="code-result" class="code-res" aria-live="polite"></div>',
         saved.at ? "Live on your page" : "Not on your page yet") +
       card("Pictures for your code",
@@ -1310,15 +1630,14 @@
         .finally(function () { btn.disabled = false; });
     }
     $("#code-save", el).addEventListener("click", function () { saveCode(false); });
-    $("#code-clear", el).addEventListener("click", function () { if (confirm("Remove your custom code from your page?")) saveCode(true); });
+    if ($("#code-clear", el)) $("#code-clear", el).addEventListener("click", function () { if (confirm("Remove your custom code from your page?")) saveCode(true); });
     wireDrop(el, "drop-art", "art");
     wireDeletes(el);
     $$("[data-copy-art]", el).forEach(function (b) {
       b.addEventListener("click", function () {
         var src = "/m/" + b.dataset.copyArt;
         var tag = b.dataset.vid === "1" ? '<video src="' + src + '" autoplay loop muted playsinline></video>' : '<img src="' + src + '" alt="">';
-        if (navigator.clipboard) navigator.clipboard.writeText(tag);
-        toast("Copied: " + tag);
+        copyText(tag, "Copied: " + tag);
       });
     });
   }
@@ -1329,34 +1648,40 @@
     var lim = state.limits, files = state.files.filter(function (f) { return f.kind === "file"; });
     var pct = Math.min(100, (state.used / lim.total) * 100);
     el.innerHTML =
-      card("Storage",
-        '<div class="meter"><i style="width:' + pct.toFixed(2) + '%"></i></div><p class="meter-note"><b>' + size(state.used) + "</b> of 1 GB used · " + size(Math.max(0, lim.total - state.used)) + " free · no limit per file</p>" +
-        dropZone("drop-files", "Drop files here", "or click to choose · each one gets its own share link", I.upload, "", true)) +
-      '<section class="ed-card"><header><h2>Your files</h2><p>' + files.length + " file" + (files.length === 1 ? "" : "s") + "</p></header>" +
+      '<div class="dz-split aside-first"><div class="dz-col">' +
+      '<section class="ed-card" id="set-files"><header><h2>Your files</h2><p>' + files.length + " file" + (files.length === 1 ? "" : "s") + "</p></header>" +
       (files.length ? '<ul class="file-list">' + files.map(function (f) {
-        return '<li data-id="' + f.id + '"><span class="fi">' + I.file + '</span><div class="fmeta"><b title="' + esc(f.name) + '">' + esc(f.name) + "</b><small>" + size(f.size) + " · " + num(f.downloads) + " downloads</small></div>" +
+        return '<li data-id="' + f.id + '"><span class="fi">' + I.file + '</span><div class="fmeta"><b title="' + esc(f.name) + '">' + esc(f.name) + "</b><small>" + size(f.size) + " · " + num(f.downloads) + (f.downloads === 1 ? " download" : " downloads") + "</small></div>" +
           '<label class="mini-toggle" title="Show on my page"><span class="switch"><input type="checkbox" data-pub' + (f.public ? " checked" : "") + "><i></i></span><span>On page</span></label>" +
           '<button type="button" class="icon-btn" data-copy title="Copy share link">' + I.copy + '</button><button type="button" class="icon-btn danger" data-delf="' + f.id + '" title="Delete">' + I.trash + "</button></li>";
-      }).join("") + "</ul>" : '<p class="empty">Nothing here yet.</p>') + "</section>";
+      }).join("") + "</ul>" : '<p class="empty">No files yet. Upload one and it gets its own share link.</p>') + "</section>" +
+      '</div><aside class="dz-col">' +
+      card("Upload", dropZone("drop-files", TOUCH ? "Choose files" : "Drop files here", TOUCH ? "Tap to pick from your phone" : "or click to choose", I.upload, "", true) + '<p class="hint">Each file gets its own share link. There is no size limit per file.</p>', "", "set-upload") +
+      card("Storage",
+        '<div class="meter"><i style="width:' + pct.toFixed(2) + '%"></i></div><p class="meter-note"><b>' + size(state.used) + "</b> of " + Math.round(lim.total / 1073741824) + " GB used</p>" +
+        '<p class="meter-free">' + size(Math.max(0, lim.total - state.used)) + " free</p>" + (prem() ? "" : '<p class="hint"><a href="#premium">Premium</a> gives you 5 GB.</p>'), "", "set-storage") +
+      "</aside></div>";
     wireDrop(el, "drop-files", "file");
     $$("[data-copy]", el).forEach(function (b) {
-      b.addEventListener("click", function () { navigator.clipboard.writeText(location.origin + "/f/" + b.closest("li").dataset.id); toast("Share link copied"); });
+      b.addEventListener("click", function () { copyText(location.origin + "/f/" + b.closest("li").dataset.id, "Share link copied"); });
     });
     $$("[data-pub]", el).forEach(function (c) {
       c.addEventListener("change", function () {
-        api("POST", "/api/files/" + c.closest("li").dataset.id, { public: c.checked }).then(function () { toast(c.checked ? "Shown on your page" : "Hidden from your page"); reloadPreview(); }).catch(function (e) { toast(e.message, true); });
+        api("POST", "/api/files/" + c.closest("li").dataset.id, { public: c.checked }).then(function () { toast(c.checked ? "Shown on your page" : "Hidden from your page"); reloadPreview(); }).catch(function (e) { c.checked = !c.checked; toast(e.message, true); });
       });
     });
     $$("[data-delf]", el).forEach(function (b) {
       b.addEventListener("click", function () {
         var li = b.closest("li");
         if (li.classList.contains("confirm")) {
-          b.disabled = true;
+          keepFocus(b); b.disabled = true;
           api("DELETE", "/api/files/" + b.dataset.delf).then(function () { toast("Deleted"); return refresh(); }).catch(function (e) { b.disabled = false; toast(e.message, true); });
         } else {
           li.classList.add("confirm");
-          b.title = "Click again to delete";
-          setTimeout(function () { li.classList.remove("confirm"); }, 2500);
+          var was = b.title;
+          b.title = TAP + " again to delete";
+          toast(TAP + " the bin again to delete this file");
+          setTimeout(function () { li.classList.remove("confirm"); b.title = was; }, 3500);
         }
       });
     });
@@ -1367,10 +1692,18 @@
   function premiumPane(el) {
     var p = prem();
     el.innerHTML =
-      '<section class="ed-card premium-card' + (p ? " active" : "") + '"><div class="pc-head">' + I.gem + "<div><h2>" + (p ? "Premium is on" : "stripes.lol Premium") + "</h2><p>" + (p ? "Thanks for supporting stripes.lol." : "$5 once. No subscription.") + "</p></div></div>" +
-      '<ul class="perks">' + PREMIUM_PERKS.map(function (x) { return "<li>" + I.check + x + "</li>"; }).join("") + "</ul>" +
-      (p ? "" : state.checkout ? '<button type="button" class="ed-btn primary block" id="buy">Get Premium · $5</button>' : '<button type="button" class="ed-btn block" disabled>Checkout opens soon</button>') + "</section>" +
-      (p ? "" : card("Try before you buy", '<p class="hint">Anything marked <em class="try">Try</em> in the dashboard can be switched on in your preview, so you can see it on your page first. Only you see it until you get Premium.</p>'));
+      '<div class="dz-split' + (p ? "" : " aside-first") + '"><div class="dz-col">' +
+      '<section class="ed-card premium-card' + (p ? " active" : "") + '"><div class="pc-head">' + I.gem + "<div><h2>" + (p ? "Premium is on" : "Everything in Premium") + "</h2><p>" + (p ? "Thanks for supporting stripes.lol. All of this is yours." : "Every extra, unlocked for good.") + "</p></div></div>" +
+      '<ul class="perks">' + PREMIUM_PERKS.map(function (x) { return "<li>" + I.check + "<span>" + x + "</span></li>"; }).join("") + "</ul>" +
+        '<p class="perks-more"><a href="/pricing#compare" target="_blank" rel="noopener">Compare every feature</a></p></section>' +
+      '</div><aside class="dz-col">' +
+      (p
+        ? card("Your plan", '<div class="kv"><span>Plan</span><b>Premium</b></div><div class="kv"><span>Renews</span><b>Never</b></div><p class="hint">You paid once. There is nothing to renew or cancel.</p>')
+        : '<section class="ed-card buy-card"><p class="buy-price"><b>$5</b><span>once</span></p><p class="buy-sub">No subscription. Nothing renews.</p>' +
+          (state.checkout ? '<button type="button" class="ed-btn primary block" id="buy">' + I.gem + "Get Premium</button>" : '<button type="button" class="ed-btn block" disabled>Checkout opens soon</button>') +
+          '<p class="buy-note">' + I.lock + "Secure checkout by Stripe</p></section>" +
+          card("Try before you buy", '<p class="hint">Anything marked <em class="try">Try</em> can be switched on in your preview first. Only you see it until you get Premium.</p>')) +
+      "</aside></div>";
     var buy = $("#buy", el);
     if (buy) buy.addEventListener("click", function () {
       buy.disabled = true;
@@ -1380,25 +1713,78 @@
 
   // ---------- Settings ----------
 
+  function discordCard() {
+    var u = state.user, d = u.discord;
+    if (!state.discordReady && !d) return "";
+    if (!d) {
+      return card("Discord",
+        '<p class="hint first">Link your Discord to log in with one click and turn on two-step login.</p>' +
+        '<a class="ed-btn block dc-btn" href="/auth/discord?mode=link">' + I.chat + "Link Discord</a>", "", "set-discord");
+    }
+    var canTwo = state.twoStepReady && u.hasPassword;
+    return card("Discord",
+      '<div class="kv"><span>Linked to</span><b>' + esc(d.name || "your Discord") + "</b></div>" +
+      '<label class="ed-toggle big' + (canTwo ? "" : " locked") + '"><span><b>Two-step login</b><small>' +
+      (u.hasPassword ? (state.twoStepReady ? "When you log in with your password, the stripes.lol bot DMs you a code on Discord too." : "Two-step login isn't switched on for the site yet.")
+        : "You log in with Discord, which already checks it's you. Set a password below to use this.") +
+      '</small></span><span class="switch"><input type="checkbox" id="tfa-on"' + (u.twoStep ? " checked" : "") + (canTwo ? "" : " disabled") + "><i></i></span></label>" +
+      (u.hasPassword ? '<button type="button" class="ed-btn" id="dc-unlink">Unlink Discord</button>' : ""),
+      u.twoStep ? "Codes come as DMs from the bot, so stay in the stripes.lol Discord." : "", "set-discord");
+  }
+
   function settingsPane(el) {
     var u = state.user;
+    var pw = u.hasPassword !== false;
     el.innerHTML =
+      '<div class="dz-split"><div class="dz-col">' +
       card("Account",
         '<div class="kv"><span>Username</span><b>@' + esc(u.username) + '</b></div><div class="kv"><span>UID</span><b>#' + num(u.id) + '</b></div><div class="kv"><span>Joined</span><b>' + (u.created_at ? new Date(u.created_at * 1000).toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" }) : "–") + '</b></div><div class="kv"><span>Plan</span><b>' + (prem() ? "Premium" : "Free") + "</b></div>") +
-      card("Password",
-        '<div class="ed-grid2"><label class="ed-field">Current<input type="password" id="pw-old" autocomplete="current-password"></label><label class="ed-field">New<input type="password" id="pw-new" minlength="8" autocomplete="new-password" placeholder="8+ characters"></label></div>' +
-        '<button type="button" class="ed-btn" id="pw-save">Change password</button>', "", "set-password") +
-      card("Setup walkthrough", '<p class="hint">Go through the quick setup steps again: picture, bio, links and colours.</p><button type="button" class="ed-btn" id="re-setup">' + I.rocket + "Start setup</button>", "", "set-setup") +
-      card("Session", '<div class="row-btns"><button type="button" class="ed-btn" id="logout">' + I.logout + 'Log out</button><a class="ed-btn ghost" href="' + DISCORD + '" target="_blank" rel="noopener">' + I.chat + "Get help on Discord</a></div>", "", "set-session") +
+      discordCard() +
+      card(pw ? "Password" : "Add a password",
+        (pw ? "" : '<p class="hint first">You log in with Discord. Add a password to log in with your name too.</p>') +
+        '<div class="ed-grid2">' + (pw ? '<label class="ed-field">Current<input type="password" id="pw-old" autocomplete="current-password"></label>' : "") + '<label class="ed-field pw-wrap">New<input type="password" id="pw-new" aria-label="New password" minlength="8" maxlength="200" autocomplete="new-password" placeholder="At least 8 characters"><button type="button" class="pw-eye" data-eye="pw-new" aria-label="Show password" aria-pressed="false">Show</button></label></div>' +
+        '<button type="button" class="ed-btn" id="pw-save">' + (pw ? "Change password" : "Add password") + "</button>", "", "set-password") +
       card("Delete account",
-        '<label class="ed-field">Type your password to confirm<input type="password" id="del-pw" autocomplete="current-password"></label><button type="button" class="ed-btn danger" id="del">Delete my page and files</button>',
-        "This removes your page, files and views for good.", "set-delete", "danger-card");
+        '<p class="hint first">This removes your page, files and views for good. It cannot be undone.</p>' +
+        '<label class="ed-field">' + (pw ? 'Type your password to confirm<input type="password" id="del-pw" autocomplete="current-password">' : 'Type your username to confirm<input id="del-pw" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="' + esc(u.username) + '">') + '</label><button type="button" class="ed-btn danger" id="del">Delete my page and files</button>',
+        "", "set-delete", "danger-card") +
+      '</div><aside class="dz-col">' +
+      card("Session", '<p class="hint first">You are signed in as <b>@' + esc(u.username) + '</b> on this device.</p><button type="button" class="ed-btn block" id="logout">' + I.logout + "Log out</button>", "", "set-session") +
+      card("Setup walkthrough", '<p class="hint first">Go through the quick setup steps again: picture, bio, links and colours.</p><button type="button" class="ed-btn block" id="re-setup">' + I.rocket + "Start setup</button>", "", "set-setup") +
+      card("Need a hand?", '<p class="hint first">Ask in the stripes.lol Discord and someone will help you out.</p><a class="ed-btn block" href="' + DISCORD + '" target="_blank" rel="noopener">' + I.chat + "Get help on Discord</a>", "", "set-help") +
+      "</aside></div>";
     $("#pw-save", el).addEventListener("click", function () {
-      api("POST", "/api/password", { old: $("#pw-old").value, new: $("#pw-new").value }).then(function () { toast("Password changed"); $("#pw-old").value = $("#pw-new").value = ""; }).catch(function (e) { toast(e.message, true); });
+      // Say what is missing before asking the server.
+      var old = $("#pw-old");
+      if (old && !old.value) { toast("Type your current password first.", true); old.focus(); return; }
+      if ($("#pw-new").value.length < 8) { toast("Your new password needs at least 8 characters.", true); $("#pw-new").focus(); return; }
+      api("POST", "/api/password", { old: old ? old.value : "", new: $("#pw-new").value }).then(function () {
+        toast(pw ? "Password changed" : "Password added");
+        $("#pw-new").value = "";
+        if (old) old.value = "";
+        if (!pw) { u.hasPassword = true; drawPane(); }
+      }).catch(function (e) { toast(e.message, true); });
+    });
+    var tfa = $("#tfa-on", el);
+    if (tfa) tfa.addEventListener("change", function () {
+      var want = tfa.checked;
+      tfa.disabled = true;
+      if (want) toast("Sending you a test DM on Discord…");
+      api("POST", "/api/discord/two-step", { on: want }).then(function (r) {
+        u.twoStep = !!r.on;
+        toast(r.on ? "Two-step login is on. Check your Discord DMs." : "Two-step login is off");
+        drawPane();
+      }).catch(function (e) { tfa.checked = !want; tfa.disabled = false; toast(e.message, true); });
+    });
+    var unl = $("#dc-unlink", el);
+    if (unl) unl.addEventListener("click", function () {
+      if (!confirm("Unlink your Discord? Two-step login turns off too.")) return;
+      api("POST", "/api/discord/unlink", {}).then(function () { u.discord = null; u.twoStep = false; toast("Discord unlinked"); drawPane(); }).catch(function (e) { toast(e.message, true); });
     });
     $("#re-setup", el).addEventListener("click", function () { openSetup(0); });
     $("#logout", el).addEventListener("click", function () { api("POST", "/api/logout", {}).then(function () { location.href = "/"; }); });
     $("#del", el).addEventListener("click", function () {
+      if (!$("#del-pw").value) { toast(pw ? "Type your password to confirm first." : "Type your username to confirm first.", true); $("#del-pw").focus(); return; }
       if (!confirm("Delete your page, files and views forever?")) return;
       api("POST", "/api/account/delete", { password: $("#del-pw").value }).then(function () { location.href = "/"; }).catch(function (e) { toast(e.message, true); });
     });
@@ -1408,9 +1794,10 @@
 
   function openSearch() {
     if ($(".sx")) return;
+    var opener = document.activeElement;
     var box = document.createElement("div");
     box.className = "sx";
-    box.innerHTML = '<div class="sx-in" role="dialog" aria-label="Search settings"><div class="sx-field">' + I.search + '<input id="sx-q" placeholder="Search settings, like &quot;banner&quot; or &quot;intro&quot;" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div><div class="sx-list" id="sx-list" role="listbox"></div><p class="sx-foot"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span></p></div>';
+    box.innerHTML = '<div class="sx-in" role="dialog" aria-modal="true" aria-label="Search settings"><div class="sx-field">' + I.search + '<input id="sx-q" placeholder="Search settings, like &quot;banner&quot; or &quot;intro&quot;" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div><div class="sx-list" id="sx-list"></div><p class="sx-foot"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span></p></div>';
     document.body.appendChild(box);
     requestAnimationFrame(function () { box.classList.add("show"); });
     var q = $("#sx-q", box), list = $("#sx-list", box), sel = 0, hits = [];
@@ -1428,11 +1815,20 @@
       sel = Math.min(sel, Math.max(0, hits.length - 1));
       list.innerHTML = hits.length ? hits.map(function (it, i) {
         var icon = (NAV.reduce(function (a, g) { return a.concat(g[1]); }, []).filter(function (n) { return n[0] === it[1]; })[0] || [])[2];
-        return '<button type="button" class="sx-hit' + (i === sel ? " on" : "") + '" data-i="' + i + '" role="option">' + (I[icon] || I.chev) + "<span><b>" + esc(it[0]) + "</b><small>" + (it[4] ? esc(it[3]) : esc(PAGES[it[1]][0])) + "</small></span>" + I.chev + "</button>";
+        return '<button type="button" class="sx-hit' + (i === sel ? " on" : "") + '" data-i="' + i + '" tabindex="-1">' + (I[icon] || I.chev) + "<span><b>" + esc(it[0]) + "</b><small>" + (it[4] ? esc(it[3]) : esc(PAGES[it[1]][0])) + "</small></span>" + I.chev + "</button>";
       }).join("") : '<p class="sx-none">Nothing found. Try another word.</p>';
     }
     function pick(i) { var it = hits[i]; if (!it) return; close(); jump(it[1], it[2]); }
-    function close() { box.classList.remove("show"); setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 180); }
+    function close() {
+      box.classList.remove("show");
+      setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 180);
+      if (opener && opener.focus && document.body.contains(opener)) opener.focus({ preventScroll: true }); setTimeout(function () { if (document.activeElement === document.body) { var cur = document.querySelector(".dz-item.on"); if (cur) cur.focus({ preventScroll: true }); } }, 60);
+    }
+    // The arrows move through results, so Tab stays on the box instead of wandering to the page behind.
+    box.addEventListener("keydown", function (e) {
+      if (e.key === "Tab") { e.preventDefault(); q.focus(); }
+      else if (e.key === "Escape" && e.target !== q) { e.preventDefault(); close(); }
+    });
     q.addEventListener("input", function () { sel = 0; draw(); });
     q.addEventListener("keydown", function (e) {
       if (e.key === "ArrowDown") { e.preventDefault(); sel = Math.min(hits.length - 1, sel + 1); draw(); var on = $(".sx-hit.on", list); if (on) on.scrollIntoView({ block: "nearest" }); }
@@ -1455,19 +1851,37 @@
   }
   function openSetup(start) {
     if ($(".ob")) return;
-    var i = start || 0;
+    var i = start || 0, obOpener = document.activeElement;
     var ov = document.createElement("div");
     ov.className = "ob";
     ov.setAttribute("role", "dialog");
     ov.setAttribute("aria-modal", "true");
     ov.setAttribute("aria-label", "Set up your page");
+    function obKeys(e) {
+      if (!ov.parentNode || ov._done) { document.removeEventListener("keydown", obKeys, true); return; }
+      if (e.key === "Escape") { e.preventDefault(); document.removeEventListener("keydown", obKeys, true); finish(); return; }
+      if (e.key !== "Tab") return;
+      var f = Array.prototype.filter.call(ov.querySelectorAll("a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), textarea, select"), function (x) {
+        return x.tabIndex !== -1 && x.offsetParent !== null && getComputedStyle(x).visibility !== "hidden";
+      });
+      if (!f.length) return;
+      var first = f[0], last = f[f.length - 1], at = document.activeElement, inside = ov.contains(at);
+      if (e.shiftKey && (at === first || !inside)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (at === last || !inside)) { e.preventDefault(); first.focus(); }
+    }
+    document.addEventListener("keydown", obKeys, true);
     document.body.appendChild(ov);
     document.body.classList.add("ob-open");
     requestAnimationFrame(function () { ov.classList.add("show"); });
     function finish() {
       if (!state.theme.onboarded) { state.theme.onboarded = true; changed(false); }
+      ov._done = true;
+      document.removeEventListener("keydown", obKeys, true);
+      if (obOpener && obOpener.focus && document.body.contains(obOpener)) obOpener.focus({ preventScroll: true }); setTimeout(function () { if (document.activeElement === document.body) { var cur = document.querySelector(".dz-item.on"); if (cur) cur.focus({ preventScroll: true }); } }, 60);
       ov.classList.remove("show");
       document.body.classList.remove("ob-open");
+      // A #setup address would reopen this on the next reload: put the current page back.
+      if (location.hash === "#setup") { try { history.replaceState(null, "", "#" + page); } catch (e) {} }
       setTimeout(function () { if (ov.parentNode) ov.parentNode.removeChild(ov); }, 300);
       drawPane(); drawSide();
     }
@@ -1592,8 +2006,12 @@
     var h = (location.hash || "").slice(1);
     page = PAGES[h] ? h : OLD_TABS[h] || "overview";
     render();
+    if (/[?&]linked=discord/.test(location.search)) {
+      toast("Discord linked");
+      try { history.replaceState(null, "", "/dashboard#" + page); } catch (e) {}
+    }
     if (h === "setup" || setupNeeded()) openSetup(0);
   }).catch(function (e) {
-    root.innerHTML = '<p class="ed-error">' + esc(e.message) + ' <a href="/login">Log in again</a></p>';
+    root.innerHTML = '<p class="ed-error">' + (e.status === 401 ? 'Your session has ended. <a href="/login">Log in again</a>' : esc(e.offline ? e.message : "Couldn't load your dashboard.") + ' <a href="/dashboard">Try again</a>') + "</p>";
   });
 })();

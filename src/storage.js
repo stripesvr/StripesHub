@@ -7,7 +7,8 @@
 
 const MB = 1024 * 1024;
 export const CHUNK = 20 * MB;
-export const STORAGE_PER_ACCOUNT = 1024 * MB; // 1 GB for everyone, no per-file limit
+export const STORAGE_PER_ACCOUNT = 1024 * MB; // 1 GB on the free plan, no per-file limit
+export const STORAGE_PREMIUM = 5 * 1024 * MB; // 5 GB with Premium
 
 export function usingR2(env) {
   return !!env.FILES;
@@ -15,8 +16,8 @@ export function usingR2(env) {
 
 export function limits(env, premium) {
   return {
-    total: STORAGE_PER_ACCOUNT,
-    perFile: STORAGE_PER_ACCOUNT,
+    total: premium ? STORAGE_PREMIUM : STORAGE_PER_ACCOUNT,
+    perFile: premium ? STORAGE_PREMIUM : STORAGE_PER_ACCOUNT,
     chunk: CHUNK,
     links: premium ? 25 : 12,
   };

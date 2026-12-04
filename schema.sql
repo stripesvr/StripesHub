@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,     -- the public UID (the owner, stripes, is 0)
   username TEXT NOT NULL UNIQUE,
   display_name TEXT NOT NULL DEFAULT '',
-  pass_hash TEXT,                           -- NULL = reserved, not claimed yet
+  pass_hash TEXT,                           -- NULL = reserved, not claimed yet; "!" = Discord-only, no password
   pass_salt TEXT,
   created_at INTEGER NOT NULL,
   premium INTEGER NOT NULL DEFAULT 0,
@@ -18,8 +18,12 @@ CREATE TABLE IF NOT EXISTS users (
   views INTEGER NOT NULL DEFAULT 0,
   views_month INTEGER NOT NULL DEFAULT 0,
   month TEXT NOT NULL DEFAULT '',
-  custom TEXT                               -- Premium custom code, JSON {html, css, mode}, already cleaned
+  custom TEXT,                              -- Premium custom code, JSON {html, css, mode}, already cleaned
+  discord_id TEXT,                          -- linked Discord account (sign in with Discord)
+  discord_name TEXT,
+  tfa INTEGER NOT NULL DEFAULT 0            -- 1 = password logins need a code sent as a Discord DM
 );
+CREATE UNIQUE INDEX IF NOT EXISTS users_discord ON users (discord_id);
 CREATE INDEX IF NOT EXISTS users_views ON users (views DESC);
 CREATE INDEX IF NOT EXISTS users_month ON users (month, views_month DESC);
 
@@ -95,4 +99,21 @@ CREATE TABLE IF NOT EXISTS link_clicks (
   day TEXT NOT NULL,
   n INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (profile_id, url, day)
+);
+
+-- A password login waiting for its Discord code (10 minutes, 5 tries).
+CREATE TABLE IF NOT EXISTS login_codes (
+  ticket_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  code_hash TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  tries INTEGER NOT NULL DEFAULT 0
+);
+
+-- Someone who came back from Discord without a page yet, picking a name (15 minutes).
+CREATE TABLE IF NOT EXISTS oauth_pending (
+  token_hash TEXT PRIMARY KEY,
+  discord_id TEXT NOT NULL,
+  discord_name TEXT,
+  expires_at INTEGER NOT NULL
 );

@@ -2,9 +2,9 @@ import { esc, fmtSize, fmtNum } from "./util.js";
 import { FONTS, ICONS, BACKGROUNDS } from "./theme.js";
 
 // Bump when app CSS/JS changes so browsers fetch the new files.
-const V = "20261207a";
+const V = "20261213g";
 
-const FONT_CSS = "https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap";
+const FONT_CSS = "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap";
 
 const svgi = (d, fill = false) =>
   `<svg viewBox="0 0 24 24" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'} aria-hidden="true">${d}</svg>`;
@@ -88,8 +88,12 @@ function nav(user) {
 }
 
 function footer() {
-  return `<footer class="wrap foot-line"><a class="logo" href="/">${LOGO}stripes.lol</a><nav><a href="/leaderboard">Leaderboard</a><a href="/pricing">Pricing</a><a href="/terms">Rules</a><a href="${DISCORD}" target="_blank" rel="noopener">Discord</a></nav><span>© ${new Date().getUTCFullYear()} stripes.lol</span></footer>`;
+  return `<footer class="site-foot"><div class="wrap foot-line"><a class="logo" href="/">${LOGO.replace(/(sls|slg|slm)/g, "$1f")}stripes.lol</a><nav><a href="/leaderboard">Leaderboard</a><a href="/pricing">Pricing</a><a href="/terms">Rules</a><a href="${DISCORD}" target="_blank" rel="noopener">Discord</a></nav><span>© ${new Date().getUTCFullYear()} stripes.lol</span></div></footer>`;
 }
+
+// Link previews are fetched by other sites, so pictures in them need the full address.
+const SITE = "https://stripes.lol";
+const abs = (u) => (typeof u !== "string" || !u ? SITE + "/assets/img/cat.png" : /^https?:\/\//i.test(u) ? u : SITE + (u.startsWith("/") ? u : "/" + u));
 
 export function shell({ title, body, user, desc = "Feature-rich pages and file sharing on stripes.lol", scripts = [], bodyClass = "", head = "", image = "/assets/img/cat.png", withFooter = true, withNav = true }) {
   return `<!DOCTYPE html>
@@ -103,12 +107,16 @@ export function shell({ title, body, user, desc = "Feature-rich pages and file s
 <meta name="description" content="${esc(desc)}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
-<meta property="og:image" content="${esc(image)}">
+<meta property="og:image" content="${esc(abs(image))}">
+<meta property="og:site_name" content="stripes.lol">
+<meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="/assets/app/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="${FONT_CSS}">
 <link rel="stylesheet" href="/assets/app/app.css?v=${V}">
 ${head}
+<noscript><style>.reveal { opacity: 1 !important; transform: none !important; }</style></noscript>
 </head>
 <body class="${bodyClass}">
 <div class="backdrop" aria-hidden="true"></div>
@@ -122,20 +130,22 @@ ${scripts.concat(withFooter ? [`/assets/app/fx.js?v=${V}`, `/assets/app/site-nav
 
 function claimForm() {
   return `<form class="claim" action="/signup" method="get">
-  <label class="input-prefix" aria-label="Pick your name"><span>stripes.lol/</span><input name="name" placeholder="username" maxlength="20" pattern="[A-Za-z0-9_]{1,20}" autocomplete="off" spellcheck="false"></label>
-  <button class="btn btn-primary btn-shine" type="submit">Claim <span aria-hidden="true">→</span></button>
+  <label class="input-prefix" aria-label="Pick your name"><span>stripes.lol/</span><input name="name" aria-label="Pick your name" placeholder="yourname" maxlength="20" pattern="[A-Za-z0-9_]{1,20}" title="Letters, numbers and underscores" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+  <button class="btn btn-primary" type="submit">Claim your page <span aria-hidden="true">→</span></button>
 </form>`;
 }
 
-const FREE_PERKS = ["1 GB storage, no file-size limit", "Your own background (image or video), up to 3 songs & a cursor", "7 fonts + your own, 7 name effects", "Snow & stars, sparkle trail, glow ring, 3D tilting buttons", "Typewriter lines, custom badge, enter text & tab title", "Sub gate on downloads", "Real view stats", "Up to 12 links"];
-const PREMIUM_PERKS = ["Your own HTML & CSS: design the page any way you like", "Animated Premium badge", "All 6 background effects (rain, matrix, embers…)", "All 4 cursor trails", "Spin & pulse avatar rings", "Neon, glitch & wave name effects", "Neon link rows", "Link click stats + 30-day views", "Gold name on the leaderboard", "Up to 10 songs on shuffle", "Pixel and code fonts", "4 typewriter lines", "Badge with your own icon", "Hide the stripes.lol tag", "25 links"];
+const FREE_PERKS = ["1 GB of file storage", "Up to 12 links", "Image or video background", "3 songs on your page", "7 fonts and 5 name effects", "Real view stats"];
+const PREMIUM_PERKS = ["5 GB of file storage", "A built-in video library to search", "Your own HTML & CSS", "Every effect, intro and cursor trail", "25 links, 10 songs and click stats", "A gold name and Premium badge"];
 const COMPARE = [
   ["Custom HTML & CSS", "", "yes"],
-  ["Storage", "1 GB", "1 GB"],
+  ["Storage", "1 GB", "5 GB"],
+  ["Picture or video background", "yes", "yes"],
+  ["Built-in video library", "", "yes"],
   ["Links", "12", "25"],
   ["Songs on your page", "3", "10, shuffled"],
   ["Fonts", "7 + your own", "10 + your own"],
-  ["Name effects", "7", "9"],
+  ["Name effects", "5", "8"],
   ["Background effects", "2", "6"],
   ["Cursor trails", "1", "4"],
   ["Avatar rings", "1", "3"],
@@ -143,7 +153,7 @@ const COMPARE = [
   ["Typewriter lines", "2", "4"],
   ["Custom badge, enter text & tab title", "yes", "yes"],
   ["Badge icon", "", "yes"],
-  ["Neon link rows", "", "yes"],
+  ["Neon link buttons", "", "yes"],
   ["Views chart", "14 days", "30 days"],
   ["Link click stats", "", "yes"],
   ["Hide the stripes.lol tag", "", "yes"],
@@ -151,232 +161,202 @@ const COMPARE = [
 ];
 
 function plans(user, { ready, purchaseId } = {}) {
-  const li = (t) => `<li>${ICON_SVG.check}${t}</li>`;
+  const li = (t) => `<li>${ICON_SVG.check}<span>${t}</span></li>`;
   let premiumBtn;
   if (purchaseId) {
     if (user?.premium) premiumBtn = `<button class="btn btn-primary btn-block" disabled>You have Premium</button>`;
-    else if (!user) premiumBtn = `<a class="btn btn-primary btn-block" href="/signup">Sign up first</a>`;
+    else if (!user) premiumBtn = `<a class="btn btn-primary btn-block" href="/signup?next=premium">Sign up first</a>`;
     else if (!ready) premiumBtn = `<button class="btn btn-primary btn-block" disabled>Checkout opens soon</button>`;
     else premiumBtn = `<button class="btn btn-primary btn-block" id="${purchaseId}">Get Premium</button>`;
   } else {
     premiumBtn = `<a class="btn btn-primary btn-block" href="/pricing">See Premium</a>`;
   }
   return `<div class="plans">
-  <div class="plan reveal"><h3>Free</h3><p class="price">$0</p><p class="about">Everything you need for a great page.</p><ul>${FREE_PERKS.map(li).join("")}</ul><a class="btn btn-primary btn-block" href="${user ? "/dashboard" : "/signup"}">${user ? "Open Dashboard" : "Start Free"}</a></div>
-  <div class="plan hot reveal"><span class="tag">One-time</span><h3>${ICON_SVG.gem}Premium</h3><p class="price">$5 <small>once</small></p><p class="once">No subscription, ever.</p><p class="about">For when you want your page to go all out.</p><ul>${PREMIUM_PERKS.map(li).join("")}</ul>${premiumBtn}<p class="form-error" role="alert"></p></div>
-</div>`;
+  <div class="plan"><h3>Free</h3><p class="price">$0</p><p class="once">Free for good. No card needed.</p><p class="about">Everything you need for a great page.</p><p class="plus">Includes</p><ul>${FREE_PERKS.map(li).join("")}</ul><a class="btn btn-block" href="${user ? "/dashboard" : "/signup"}">${user ? "Open dashboard" : "Start for free"}</a></div>
+  <div class="plan hot"><span class="tag">One-time</span><h3>${ICON_SVG.gem}Premium</h3><p class="price">$5 <small>once</small></p><p class="once">No subscription, ever.</p><p class="about">For when you want your page to go all out.</p><p class="plus">Everything in Free, plus</p><ul>${PREMIUM_PERKS.map(li).join("")}</ul>${premiumBtn}<p class="form-error" role="alert"></p></div>
+</div>${purchaseId ? "" : `<p class="plans-more"><a href="/pricing#compare">Compare every feature <span aria-hidden="true">→</span></a></p>`}`;
 }
 
 // ---------- landing ----------
 
 export function landingPage({ user, stats, top = [] }) {
-  const num = (v) => `<b data-count="${Number(v) || 0}">${fmtNum(v)}</b>`;
-  const I = (d, extra = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${extra}>${d}</svg>`;
-  const TAGS = ["Quest mods", "Mod menus", "APK releases", "Unity", "Unreal", "Roblox scripts", "ADB tools", "Discord bots", "Shaders", "Texture packs", "CLI tools", "Lua", "C#", "Rust", "Python", "Firmware tools", "Game servers", "Plugins"];
-  const tagRow = TAGS.slice(0, 9).map((t) => `<span>${t}</span>`).join("");
-  const tagRow2 = TAGS.slice(9).map((t) => `<span>${t}</span>`).join("");
+  const I = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const DL = I('<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>');
-  const DEMO = [
-    { n: "nova", tag: "Quest mods", bg: "linear-gradient(160deg,#3b0d12,#120607 60%)", glow: "#ef4444", views: "12.4k", rows: [["Menu v2.4.1", "apk · 48 MB"], ["Loader", "zip · 312 MB"]], badge: "Premium" },
-    { n: "kairo", tag: "Unity tools", bg: "linear-gradient(160deg,#1d1730,#0b0a12 60%)", glow: "#8b5cf6", views: "8.1k", rows: [["Shader pack", "zip · 92 MB"], ["Docs", "link"]], badge: "Dev" },
-    { n: "vex", tag: "Roblox scripts", bg: "linear-gradient(160deg,#0f2620,#06100d 60%)", glow: "#22c55e", views: "21.7k", rows: [["Script hub", "lua · 2 MB"], ["Discord", "link"]], badge: "Premium" },
-    { n: "rin", tag: "ADB tools", bg: "linear-gradient(160deg,#2a1a08,#100a04 60%)", glow: "#f59e0b", views: "5.3k", rows: [["Sideloader", "exe · 64 MB"], ["Source", "link"]], badge: "Dev" },
+  const LINK = I('<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>');
+  const FEATURES = [
+    [I('<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/>'), "Room for your builds", "1 GB free, 5 GB with Premium. Big files go up in chunks and download at full speed."],
+    [I('<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'), "Sub gate", "Ask visitors to open your channel before your links show."],
+    [I('<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>'), "Honest views", "Bots, servers and VPN farms are filtered, so the leaderboard stays fair."],
+    [I('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>'), "Live editor", "Change anything and watch your page update beside you. It saves itself."],
+    [I('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18"/>'), "Made to look like you", "Upload a picture or video background, then pick music, fonts, a cursor and colours. Premium adds a built-in video library."],
+    [I('<path d="M12 3 4 7v6c0 4.4 3.4 7.6 8 8 4.6-.4 8-3.6 8-8V7l-8-4Z"/>'), "Badges and UIDs", "Write your own badge, and every account gets a permanent UID."],
   ];
-  const fanCard = (d, cls) => `<div class="lx-card ${cls}" style="--cbg:${d.bg};--glow:${d.glow}">
-      <div class="lx-banner"></div>
-      <div class="lx-av">${d.n[0].toUpperCase()}</div><b>${d.n}</b><small>${d.tag}</small>
-      <span class="lp-pill ${d.badge === "Dev" ? "p-owner" : "p-prem"}">${d.badge === "Dev" ? ICON_SVG.crown : ICON_SVG.gem}${d.badge}</span>
-      ${d.rows.map((r) => `<div class="lx-row"><span>${DL}</span><div><b>${r[0]}</b><small>${r[1]}</small></div></div>`).join("")}
-      <div class="lx-views">${ICON_SVG.eye}${d.views} views</div>
-    </div>`;
+  const facts = [[stats.users, "creators"], [stats.files, "files shared"], [stats.views, "page views"]].filter((f) => Number(f[0]) > 0);
   const people = top.length >= 4
-    ? `<section class="lx-people reveal"><p>Creators already shipping here</p><div class="lp-marquee"><div class="lp-track">${[...top, ...top, ...top, ...top]
-        .slice(0, Math.max(8, top.length * 2))
-        .map((u) => `<a class="lx-person" href="/${esc(u.username)}">${avatarTag(u, "av")}<b class="uid-tip" data-uid="UID ${u.id}">${esc(u.display_name || u.username)}</b><small>${ICON_SVG.eye}${fmtNum(u.score)}</small></a>`)
-        .join("")
-        .repeat(2)}</div></div></section>`
+    ? `<section class="home-sec" aria-labelledby="people-h">
+    <div class="sec-head hx-rv"><h2 id="people-h">Pages people are sharing</h2><p>The most-viewed pages right now.</p></div>
+    <div class="people hx-rv-group">${top.slice(0, 8).map((u) => `<a class="person hx-rv" href="/${esc(u.username)}">${avatarTag(u, "av")}<b class="uid-tip" data-uid="UID ${u.id}">${esc(u.display_name || u.username)}</b><small>${ICON_SVG.eye}${fmtNum(u.score)}</small></a>`).join("")}</div>
+  </section>`
     : "";
 
-  const body = `<main class="lp">
-  <section class="lx-hero">
-    <div class="lx-beams" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-    <canvas class="lx-snow" id="snow" aria-hidden="true"></canvas>
-    <div class="lx-spot" aria-hidden="true"></div>
-    <div class="lx-fan lx-left" aria-hidden="true">${fanCard(DEMO[0], "c1")}${fanCard(DEMO[1], "c2")}</div>
-    <div class="lx-fan lx-right" aria-hidden="true">${fanCard(DEMO[2], "c3")}${fanCard(DEMO[3], "c4")}</div>
-    <div class="lx-center">
-      <a class="lx-pill reveal" href="${DISCORD}" target="_blank" rel="noopener"><b>New</b>1 GB uploads for everyone ${ARROW}</a>
-      <h1 class="reveal"><span class="lx-chrome">Ship your mods.</span><br><span class="lp-grad">Share one link.</span></h1>
-      <p class="lx-lede reveal">Bio pages and file hosting built for modders and developers. Drop your builds, links and socials on one page that looks like you.</p>
-      <div class="lx-claim reveal">${claimForm()}</div>
-      <div class="lx-stats reveal">
-        <span>${ICON_SVG.users}${num(stats.users)} creators</span>
-        <span>${ICON_SVG.eye}${num(stats.views)} profile views</span>
-        <span>${ICON_SVG.file}${num(stats.files)} files shared</span>
-        <span>${ICON_SVG.gem}${num(stats.premium)} premium</span>
-      </div>
+  const WORDS = ["mods.", "tools.", "builds.", "shaders.", "configs."];
+  const TICKER = ["APKs", "Mods", "Zips", "Tools", "Shaders", "Configs", "Texture packs", "Scripts", "Patches", "Builds", "Menus", "Loaders"];
+  const tick = (list) => list.map((w) => `<span>${w}</span><i></i>`).join("");
+  const body = `<main class="wrap">
+  <section class="home-hero hx">
+    <div class="hx-bg" aria-hidden="true">
+      <div class="hx-grid"></div>
+      <i class="hx-orb hx-o1"></i><i class="hx-orb hx-o2"></i><i class="hx-orb hx-o3"></i>
+      <canvas class="hx-stars"></canvas>
+      <div class="hx-spot"></div>
     </div>
-    <div class="lx-cue" aria-hidden="true"><i></i>scroll</div>
+    <div class="hx-copy">
+      <a class="eyebrow hx-in" style="--i:0" href="/pricing"><b><i class="hx-dot"></i>New</b>A video library and 5 GB with Premium <span aria-hidden="true">→</span></a>
+      <h1 class="hx-title">
+        <span class="sr">Ship your mods. Share one link.</span>
+        <span class="hx-line hx-in" style="--i:1" aria-hidden="true">Ship your <span class="hx-rot" data-words="${WORDS.join("|")}"><span class="hx-word">${WORDS[0]}</span></span></span>
+        <span class="hx-line hx-in hx-shine" style="--i:2" aria-hidden="true">Share one link.</span>
+      </h1>
+      <p class="lede hx-in" style="--i:3">A page for your builds, links and socials, made for modders and developers.</p>
+      <div class="hx-in" style="--i:4">${claimForm()}</div>
+      ${facts.length ? `<ul class="home-facts hx-in" style="--i:5">${facts.map((f) => `<li><b data-to="${Number(f[0]) || 0}">${fmtNum(f[0])}</b> ${f[1]}</li>`).join("")}</ul>` : ""}
+    </div>
+    <div class="hx-stage" aria-hidden="true">
+      <div class="mock hx-card">
+        <div class="mock-av"><span>N</span></div>
+        <b>nova</b><small>Quest mods and tools</small>
+        <div class="mock-icons"><i></i><i></i><i></i></div>
+        <div class="mock-row"><span>${DL}</span><div><b>Menu v2.4.1</b><small>apk · 48 MB</small><em class="mock-bar"><u></u></em></div></div>
+        <div class="mock-row"><span>${DL}</span><div><b>Quest loader</b><small>zip · 312 MB</small></div></div>
+        <div class="mock-row"><span>${LINK}</span><div><b>Discord</b><small>Join the server</small></div></div>
+        <div class="mock-foot">${ICON_SVG.eye}<b class="hx-views">12,408</b> views</div>
+      </div>
+      <span class="hx-chip hx-c1">${ICON_SVG.eye}+1 view</span>
+      <span class="hx-chip hx-c2">${DL}Menu v2.4.1 downloaded</span>
+      <span class="hx-chip hx-c3">${LINK}Link copied</span>
+    </div>
+  </section>
+
+  <div class="hx-ticker" aria-hidden="true">
+    <div class="hx-track">${tick(TICKER)}${tick(TICKER)}</div>
+  </div>
+
+  <section class="home-sec" aria-labelledby="how-h">
+    <div class="sec-head hx-rv"><h2 id="how-h">Live in under a minute</h2></div>
+    <ol class="steps hx-rv-group">
+      <li class="hx-rv"><h3>Claim your name</h3><p>It becomes <code>stripes.lol/you</code>, with a UID that never changes.</p></li>
+      <li class="hx-rv"><h3>Add your stuff</h3><p>Drop in APKs, zips and tools, then add your links and socials.</p></li>
+      <li class="hx-rv"><h3>Share one link</h3><p>Put it in your bio, your Discord or under your videos.</p></li>
+    </ol>
+  </section>
+
+  <section class="home-sec" aria-labelledby="feat-h">
+    <div class="sec-head hx-rv"><h2 id="feat-h">Everything a release needs</h2><p>Nothing it doesn't.</p></div>
+    <ul class="features hx-rv-group">${FEATURES.map((f) => `<li class="hx-rv"><span class="f-ico">${f[0]}</span><h3>${f[1]}</h3><p>${f[2]}</p></li>`).join("")}</ul>
   </section>
 
   ${people}
 
-  <section class="lx-for">
-    <h2 class="reveal">stripes.lol is for <span class="lp-grad">builders</span></h2>
-    <div class="lp-marquee"><div class="lp-track">${tagRow}${tagRow}</div></div>
-    <div class="lp-marquee rev"><div class="lp-track">${tagRow2}${tagRow2}</div></div>
+  <section class="home-sec" id="plans" aria-labelledby="plans-h">
+    <div class="sec-head hx-rv"><h2 id="plans-h">Free to start. $5 once for everything.</h2><p>No subscription, ever.</p></div>
+    <div class="hx-rv">${plans(user)}</div>
   </section>
 
-  <section class="lp-section">
-    <div class="lp-head reveal"><p class="lp-kicker">// features</p><h2>Everything a release needs.<br><span class="lp-dim">Nothing it doesn't.</span></h2></div>
-    <div class="lp-bento">
-      <article class="lp-tile t-wide reveal">
-        <div class="lp-tile-copy"><h3>1 GB of storage. No file-size cap.</h3><p>Push a 900 MB build in one go. Big files are sent in chunks, resume on a bad connection, and stream back at full speed.</p></div>
-        <div class="v-upload">
-          <div class="v-file"><span class="v-ext">apk</span><div><b>menu-v2.4.1.apk</b><small>48.2 MB · 3 chunks</small></div><em>${ICON_SVG.check}</em></div>
-          <div class="v-file f2"><span class="v-ext">zip</span><div><b>quest-loader.zip</b><small>312 MB · 16 chunks</small></div><div class="v-prog"><i></i></div></div>
-          <div class="v-meter"><span>360 MB of 1 GB</span><div><i></i></div></div>
-        </div>
-      </article>
-      <article class="lp-tile reveal">
-        <div class="v-gate"><div class="v-lock">${I('<rect x="4" y="10" width="16" height="11" rx="2"/><path class="shackle" d="M8 10V7a4 4 0 0 1 8 0v3"/>')}</div><span class="v-sub">Subscribe to unlock</span></div>
-        <div class="lp-tile-copy"><h3>Sub gate</h3><p>Downloads stay hidden until visitors open your channel. Set it up in ten seconds.</p></div>
-      </article>
-      <article class="lp-tile reveal">
-        <div class="v-spark"><svg viewBox="0 0 200 70" preserveAspectRatio="none"><defs><linearGradient id="spk" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ef4444" stop-opacity=".45"/><stop offset="1" stop-color="#ef4444" stop-opacity="0"/></linearGradient></defs><path class="area" d="M0 60 L20 52 L40 55 L60 40 L80 44 L100 30 L120 34 L140 20 L160 24 L180 10 L200 14 L200 70 L0 70Z" fill="url(#spk)"/><path class="line" d="M0 60 L20 52 L40 55 L60 40 L80 44 L100 30 L120 34 L140 20 L160 24 L180 10 L200 14" fill="none" stroke="#f87171" stroke-width="2.5"/></svg><span class="v-bot">${I('<path d="M18 6 6 18M6 6l12 12"/>')}bots filtered</span></div>
-        <div class="lp-tile-copy"><h3>Views you can trust</h3><p>Signed view tickets, one per network a day, servers and VPN farms ignored. The leaderboard stays honest.</p></div>
-      </article>
-      <article class="lp-tile reveal">
-        <div class="v-editor"><div class="v-side"><i></i><i></i><i></i><i></i></div><div class="v-phone"><span></span><b></b><i></i><i></i><i></i></div></div>
-        <div class="lp-tile-copy"><h3>Live editor</h3><p>Change a colour, drag a link, swap the layout. Your page updates beside you and saves itself.</p></div>
-      </article>
-      <article class="lp-tile reveal">
-        <div class="v-theme"><span style="--c:#ef4444"></span><span style="--c:#38bdf8"></span><span style="--c:#34d399"></span><span style="--c:#a78bfa"></span><span style="--c:#facc15"></span><span style="--c:#f472b6"></span></div>
-        <div class="lp-tile-copy"><h3>Yours, down to the pixel</h3><p>Background video, music, cursor, fonts, badges, row styles, avatar shapes. Hover a name to see its UID.</p></div>
-      </article>
-      <article class="lp-tile t-wide t-code reveal">
-        <div class="lp-tile-copy"><h3>Every page is its own little site</h3><p>Link rows, download rows and your files on one page. Sub pages open in place, so the music never stops.</p></div>
-        <pre class="v-json"><span class="c">// stripes.lol/nova</span>
-{
-  <span class="k">"name"</span>: <span class="s">"nova"</span>,
-  <span class="k">"uid"</span>: <span class="n">1284</span>,
-  <span class="k">"badges"</span>: [<span class="s">"dev"</span>, <span class="s">"premium"</span>],
-  <span class="k">"releases"</span>: <span class="n">3</span>,
-  <span class="k">"theme"</span>: { <span class="k">"accent"</span>: <span class="s">"#ef4444"</span>, <span class="k">"rows"</span>: <span class="s">"glass"</span> }
-}</pre>
-      </article>
-      <article class="lp-tile reveal">
-        <div class="v-badges"><span class="lp-pill p-owner">${ICON_SVG.crown}Owner</span><span class="lp-pill p-prem">${ICON_SVG.gem}Premium</span><span class="lp-pill p-custom">${BADGE_ICONS.star}your badge</span><span class="v-uid">UID 1284</span></div>
-        <div class="lp-tile-copy"><h3>Badges &amp; UIDs</h3><p>Upload your own badge icon, switch any badge off, and let people hover your name for your UID.</p></div>
-      </article>
-    </div>
-  </section>
-
-  <section class="lp-section">
-    <div class="lp-head reveal"><p class="lp-kicker">// how it works</p><h2>Live in under a minute.</h2></div>
-    <ol class="lp-steps">
-      <li class="reveal"><span class="lp-n">01</span><h3>Claim your name</h3><p>Pick a handle. It becomes <code>stripes.lol/you</code> and gets a permanent UID.</p></li>
-      <li class="reveal"><span class="lp-n">02</span><h3>Push your builds</h3><p>Drag in APKs, zips and tools. Add your socials, links and a sub gate.</p></li>
-      <li class="reveal"><span class="lp-n">03</span><h3>Share one link</h3><p>Drop it in your bio, your Discord, your video description. Done.</p></li>
-    </ol>
-  </section>
-
-
-  <section class="lp-section" id="plans">
-    <div class="lp-head reveal"><p class="lp-kicker">// pricing</p><h2>Free to start. <span class="lp-grad">$5 once</span> for everything.</h2></div>
-    ${plans(user)}
-  </section>
-
-  <section class="lp-final reveal">
-    <div class="lp-final-logo" aria-hidden="true"><img src="/assets/app/logo.svg" alt=""></div>
-    <h2>Your next release needs a home.</h2>
-    <p>Claim your name before someone else does.</p>
-    <div class="lx-claim">${claimForm()}</div>
+  <section class="home-final hx-final">
+    <div class="hx-final-glow" aria-hidden="true"></div>
+    <h2 class="hx-rv">Your next release needs a <span class="hx-grad">home</span></h2>
+    <p class="hx-rv">Claim your name before someone else does.</p>
+    <div class="hx-rv">${claimForm()}</div>
   </section>
 </main>`;
-  return shell({ title: "stripes.lol · pages and file hosting for modders & developers", desc: "Profile pages and 1 GB file hosting for modders and developers. Share your builds with one link.", body, user, bodyClass: "lp-body", scripts: [`/assets/app/landing.js?v=${V}`] });
+  return shell({ title: "stripes.lol · pages and file hosting for modders & developers", desc: "Profile pages and 1 GB file hosting for modders and developers. Share your builds with one link.", body, user, bodyClass: "home-body", scripts: [`/assets/app/home.js?v=${V}`] });
 }
 
 // ---------- pricing ----------
 
 export function pricingPage({ user, ready, paid }) {
-  const cell = (v) => (v === "yes" ? `<span class="cmp-yes">${ICON_SVG.check}</span>` : v ? esc(v) : '<span class="cmp-no">–</span>');
+  const cell = (v) => (v === "yes" ? `<span class="cmp-yes" role="img" aria-label="Included">${ICON_SVG.check}</span>` : v ? esc(v) : '<span class="cmp-no" role="img" aria-label="Not included">–</span>');
   const body = `<main class="wrap pr">
-  <section class="hero">
-    <p class="pr-kicker reveal">${ICON_SVG.gem} One payment. Every extra. Forever.</p>
-    <h1 class="reveal">Go <span class="glow-text">Premium</span></h1>
-    <p class="reveal">$5 once, no subscription. Unlock 15 extras that make your page stand out from everyone else's.</p>
-    ${paid && !user?.premium ? '<p class="pill-ok">Payment received. Premium switches on within a minute; refresh this page.</p>' : ""}
-    ${plans(user, { ready, purchaseId: "buy" })}
+  <section class="page-head center">
+    <h1>Simple pricing</h1>
+    <p>Free for good. Pay $5 once to unlock every extra. No subscription.</p>
   </section>
+  ${paid && !user?.premium ? '<p class="pill-ok">Payment received. Premium switches on once Stripe confirms it, usually within a minute. Refresh this page.</p>' : ""}
+  ${plans(user, { ready, purchaseId: "buy" }).replace('class="plans"', 'class="plans center"')}
 
-  <section class="pr-demo reveal" aria-label="What Premium looks like">
-    <div class="pr-demo-copy">
-      <h2>This is what $5 gets you.</h2>
-      <p>Snow falling behind your page, a spinning ring on your picture, a neon name, glowing rows. Try every effect in your editor before you pay.</p>
-      <ul>
-        <li>${ICON_SVG.check}Effects use your own colours</li>
-        <li>${ICON_SVG.check}Works on phones and computers</li>
-        <li>${ICON_SVG.check}Turn any of it off whenever you like</li>
-      </ul>
-    </div>
-    <div class="pr-phone" aria-hidden="true">
-      <div class="pr-snow"></div>
-      <div class="pr-ring"><span>N</span></div>
-      <p class="pr-name">nova</p>
-      <span class="pr-badge">${ICON_SVG.gem}Premium</span>
-      <p class="pr-type">shipping quest mods<i></i></p>
-      <div class="pr-row">Menu v2.4 <small>apk · 48 MB</small></div>
-      <div class="pr-row">Discord <small>join the server</small></div>
-      <div class="pr-row">Source <small>github</small></div>
-    </div>
-  </section>
-
-  <section class="pr-compare reveal">
-    <h2>Free vs Premium</h2>
+  <section class="pr-sec" id="compare" aria-labelledby="cmp-h">
+    <h2 id="cmp-h">Compare plans</h2>
     <div class="cmp" role="table">
-      <div class="cmp-row cmp-head" role="row"><span role="columnheader"></span><span role="columnheader">Free</span><span role="columnheader">${ICON_SVG.gem} Premium</span></div>
+      <div class="cmp-row cmp-head" role="row"><span role="columnheader"><span class="sr">Feature</span></span><span role="columnheader">Free</span><span role="columnheader">${ICON_SVG.gem} Premium</span></div>
       ${COMPARE.map((r) => `<div class="cmp-row" role="row"><span role="rowheader">${esc(r[0])}</span><span role="cell">${cell(r[1])}</span><span role="cell">${cell(r[2])}</span></div>`).join("")}
     </div>
   </section>
 
-  <section class="pr-faq reveal">
-    <h2>Questions</h2>
+  <section class="pr-sec pr-faq" aria-labelledby="faq-h">
+    <h2 id="faq-h">Questions</h2>
     <details><summary>Is it really only $5?</summary><p>Yes. You pay once and keep Premium for as long as stripes.lol exists. There's no subscription and nothing renews.</p></details>
-    <details><summary>Can I try the effects first?</summary><p>Yes. Open the Effects tab in your editor and click anything. You'll see it in your preview. It only goes live on your page once you have Premium.</p></details>
-    <details><summary>How fast does it switch on?</summary><p>Straight after paying. If your page doesn't show it, refresh after a minute.</p></details>
+    <details><summary>Can I try the effects first?</summary><p>Yes. Open Effects in your dashboard and pick anything. You'll see it in your preview. It only goes live on your page once you have Premium.</p></details>
+    <details><summary>Do I need Premium for a video background?</summary><p>No. Anyone can upload their own picture or video as a background. Premium adds a built-in library of free videos from Pixabay that you can search from Appearance in your dashboard. The one you pick is copied to your page, so it keeps working.</p></details>
+    <details><summary>What happens to my files if I get Premium?</summary><p>Nothing moves. Your space just grows from 1 GB to 5 GB, and every file keeps its link.</p></details>
+    <details><summary>How fast does it switch on?</summary><p>Usually within a minute of paying. Refresh your dashboard, and if it still isn't on after a few minutes, ask in our Discord.</p></details>
     <details><summary>How do I pay?</summary><p>Checkout is run by Stripe, so you can use a card, Apple Pay or Google Pay. stripes.lol never sees your card details.</p></details>
   </section>
 </main>`;
-  return shell({ title: "Pricing · stripes.lol", body, user, scripts: [`/assets/app/premium.js?v=${V}`] });
+  return shell({ title: "Pricing · stripes.lol", desc: "Free to start. $5 once unlocks everything on stripes.lol, with no subscription.", body, user, scripts: [`/assets/app/premium.js?v=${V}`] });
 }
 export const premiumPage = pricingPage;
 
 // ---------- login / signup ----------
 
-export function authPage({ mode, user, name = "", turnstileKey }) {
+const DISCORD_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.4C.6 9 0 13.6.3 18.1a19.9 19.9 0 0 0 6 3l1.3-2a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12 0l.5.4c-.6.4-1.3.7-2 1l1.3 2a19.8 19.8 0 0 0 6-3c.5-5.2-.8-9.8-3.6-13.7ZM8.7 15.3c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4 2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4Zm6.6 0c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4 2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4Z"/></svg>';
+
+export function authPage({ mode, user, name = "", turnstileKey, discord = false, discordName = "" }) {
+  if (mode === "signup-discord") return discordSignupPage({ user, name, discordName });
   const signup = mode === "signup";
   const body = `<main class="narrow">
   <section class="card auth">
     <h1>${signup ? "Claim your name" : "Log in"}</h1>
-    <p class="muted">${signup ? "Pick a name. It becomes stripes.lol/&lt;name&gt;." : "Log in to edit your page and files."}</p>
+    <p class="muted">${signup ? "Pick a name. It becomes your link." : "Welcome back."}</p>
+    ${discord ? `<a class="btn btn-discord btn-block" href="/auth/discord">${DISCORD_ICON}Continue with Discord</a>
+    <p class="auth-or"><span>or ${signup ? "pick a name and password" : "use your password"}</span></p>` : ""}
     <form id="auth-form" data-mode="${mode}" autocomplete="on">
       <label>Username
-        <span class="input-prefix"><span>stripes.lol/</span><input name="username" value="${esc(name)}" required maxlength="20" pattern="[A-Za-z0-9_]{1,20}" autocomplete="username" spellcheck="false"></span>
+        <span class="input-prefix"><span>stripes.lol/</span><input name="username" aria-label="Username" value="${esc(name)}" placeholder="yourname" required maxlength="20" pattern="[A-Za-z0-9_]{1,20}" title="Letters, numbers and underscores" autocomplete="username" autocapitalize="none" spellcheck="false"></span>
       </label>
-      <label>Password<input name="password" type="password" required minlength="8" maxlength="200" autocomplete="${signup ? "new-password" : "current-password"}"></label>
+      <label>Password<input name="password" type="password" ${signup ? 'placeholder="At least 8 characters" ' : ""}required minlength="8" maxlength="200" autocomplete="${signup ? "new-password" : "current-password"}"></label>
       ${signup ? `<label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>` : ""}
       ${signup ? `<label class="claim-code" hidden>Owner claim code<input name="claim" autocomplete="off"></label>` : ""}
       ${signup && turnstileKey ? `<div class="cf-turnstile" data-sitekey="${esc(turnstileKey)}" data-theme="dark"></div>` : ""}
       <p class="form-error" role="alert"></p>
       <button class="btn btn-primary btn-block" type="submit">${signup ? "Create page" : "Log in"}</button>
     </form>
-    <p class="muted small">${signup ? 'Already have an account? <a class="accent" href="/login">Login</a>' : 'New here? <a class="accent" href="/signup">Sign up for free</a>'}</p>
+    <p class="muted small">${signup ? 'Already have a page? <a class="accent" href="/login">Log in</a>' : 'New here? <a class="accent" href="/signup">Sign up for free</a>'}</p>
     ${signup ? '<p class="muted small">By signing up you agree to the <a class="accent" href="/terms">rules</a>.</p>' : ""}
   </section>
 </main>`;
   const head = signup && turnstileKey ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>' : "";
-  return shell({ title: signup ? "Sign Up · stripes.lol" : "Login · stripes.lol", body, user, head, scripts: [`/assets/app/auth.js?v=${V}`] });
+  return shell({ title: signup ? "Sign up · stripes.lol" : "Log in · stripes.lol", body, user, head, scripts: [`/assets/app/auth.js?v=${V}`] });
+}
+
+// Back from Discord with no page yet: Discord already proved who they are, so only a name is needed.
+function discordSignupPage({ user, name, discordName }) {
+  const body = `<main class="narrow">
+  <section class="card auth">
+    <p class="auth-badge">${DISCORD_ICON}<span>Signed in as <b>${esc(discordName || "your Discord")}</b></span></p>
+    <h1>Claim your name</h1>
+    <p class="muted">Pick a name. It becomes your link. You'll log in with Discord, and you can add a password later in Settings.</p>
+    <form id="auth-form" data-mode="signup-discord" autocomplete="off">
+      <label>Username
+        <span class="input-prefix"><span>stripes.lol/</span><input name="username" aria-label="Username" value="${esc(name)}" placeholder="yourname" required maxlength="20" pattern="[A-Za-z0-9_]{1,20}" title="Letters, numbers and underscores" autocapitalize="none" spellcheck="false"></span>
+      </label>
+      <p class="form-error" role="alert"></p>
+      <button class="btn btn-primary btn-block" type="submit">Create page</button>
+    </form>
+    <p class="muted small">Not you? <a class="accent" href="/auth/discord">Use another Discord</a></p>
+    <p class="muted small">By signing up you agree to the <a class="accent" href="/terms">rules</a>.</p>
+  </section>
+</main>`;
+  return shell({ title: "Sign up · stripes.lol", body, user, scripts: [`/assets/app/auth.js?v=${V}`] });
 }
 
 // ---------- dashboard / admin (filled in by script) ----------
@@ -388,7 +368,7 @@ export function dashboardPage({ user }) {
     body,
     user,
     bodyClass: "ed-body",
-    head: `<link rel="stylesheet" href="/assets/app/editor.css?v=${V}"><link rel="stylesheet" href="/assets/app/dash.css?v=${V}"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?${Object.keys(FONTS).map((f) => "family=" + encodeURIComponent(f)).join("&")}&display=swap">`,
+    head: `<link rel="stylesheet" href="/assets/app/editor.css?v=${V}"><link rel="stylesheet" href="/assets/app/dash.css?v=${V}"><link rel="stylesheet" href="/assets/app/calm.css?v=${V}"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?${Object.keys(FONTS).map((f) => "family=" + encodeURIComponent(f)).join("&")}&display=swap">`,
     scripts: [`/assets/app/editor.js?v=${V}`],
     withFooter: false,
     withNav: false,
@@ -405,21 +385,21 @@ export function adminPage({ user }) {
 export function leaderboardPage({ user, rows, range }) {
   const list = rows
     .map(
-      (u, i) => `<a class="trow reveal${i < 3 ? " r" + (i + 1) : ""}${u.premium ? " prem" : ""}" style="--d:${Math.min(i, 12) * 40}ms" href="/${esc(u.username)}">
+      (u, i) => `<a class="trow${i < 3 ? " r" + (i + 1) : ""}${u.premium ? " prem" : ""}${user && user.id === u.id ? " me" : ""}" href="/${esc(u.username)}">
       <span class="rank">${i + 1}</span>
-      <span class="who">${avatarTag(u, "av")}<span><b class="uid-tip" data-uid="UID ${u.id}">${esc(u.display_name || u.username)}</b>${u.premium ? `<span class="badge" title="Premium">${ICON_SVG.gem}</span>` : ""}<span>@${esc(u.username)}</span></span></span>
+      <span class="who">${avatarTag(u, "av")}<span><b class="uid-tip" data-uid="UID ${u.id}">${esc(u.display_name || u.username)}</b>${u.premium ? `<span class="badge" role="img" aria-label="Premium" title="Premium">${ICON_SVG.gem}</span>` : ""}${user && user.id === u.id ? `<em class="you-tag">You</em>` : ""}<span>@${esc(u.username)}</span></span></span>
       <span class="score" data-count="${u.score}">${fmtNum(u.score)}</span></a>`
     )
     .join("");
-  const body = `<main class="wrap" style="max-width:740px">
-  <section class="banner">
+  const body = `<main class="wrap lb">
+  <section class="page-head">
     <h1>Leaderboard</h1>
     <p>The most-viewed pages ${range === "month" ? "this month" : "of all time"}. Only real visits count.</p>
-    <div class="tabs"><a class="tab${range === "all" ? " on" : ""}" href="/leaderboard">All time</a><a class="tab${range === "month" ? " on" : ""}" href="/leaderboard?range=month">This month</a></div>
+    <div class="tabs"><a class="tab${range === "all" ? " on" : ""}"${range === "all" ? ' aria-current="page"' : ""} href="/leaderboard">All time</a><a class="tab${range === "month" ? " on" : ""}"${range === "month" ? ' aria-current="page"' : ""} href="/leaderboard?range=month">This month</a></div>
   </section>
-  <div class="table"><div class="trow head"><span>#</span><span>Profile</span><span>Views</span></div>${list || '<div class="trow"><span></span><span class="muted">Nobody has views yet.</span><span></span></div>'}</div>
+  <div class="table"><div class="trow head"><span>#</span><span>Profile</span><span>Views</span></div>${list || '<div class="trow"><span></span><span class="muted">No views yet. Share your page to be first.</span><span></span></div>'}</div>
 </main>`;
-  return shell({ title: "Leaderboard · stripes.lol", body, user });
+  return shell({ title: "Leaderboard · stripes.lol", desc: "The most viewed pages on stripes.lol.", body, user });
 }
 
 // ---------- file page ----------
@@ -429,10 +409,10 @@ export function filePage({ user, file, owner }) {
   <section class="card file-card">
     <div class="file-icon">${ICON_SVG.file}</div>
     <h1 style="overflow-wrap:anywhere">${esc(file.name)}</h1>
-    <p class="muted">${fmtSize(file.size)} · ${fmtNum(file.downloads)} downloads · uploaded by <a class="accent" href="/${esc(owner.username)}">@${esc(owner.username)}</a></p>
+    <p class="muted fmeta-line"><span>${fmtSize(file.size)} · ${fmtNum(file.downloads)} ${file.downloads === 1 ? "download" : "downloads"}</span><span>uploaded by <a class="accent" href="/${esc(owner.username)}">@${esc(owner.username)}</a></span></p>
     <a class="btn btn-primary btn-block" href="/f/${esc(file.id)}/dl" rel="nofollow">${ICON_SVG.dl}Download</a>
     <p class="muted small">Files are uploaded by users. Only open files from people you trust.</p>
-    <button class="link-btn small report" data-kind="file" data-target="${esc(file.id)}">${ICON_SVG.flag}Report this file</button>
+    <button type="button" class="link-btn small report" data-kind="file" data-target="${esc(file.id)}">${ICON_SVG.flag}Report this file</button>
   </section>
 </main>`;
   return shell({ title: `${file.name} · stripes.lol`, desc: `${fmtSize(file.size)} file shared by @${owner.username} on stripes.lol`, body, user, scripts: [`/assets/app/report.js?v=${V}`] });
@@ -553,7 +533,7 @@ export function profilePage({ viewer, profile, theme, links, files, songs, ticke
     <h3>${esc(theme.sub.title)}</h3>
     <p>${esc(theme.sub.text)}</p>
     <a href="${esc(theme.sub.url)}" target="_blank" rel="noopener nofollow" class="btn btn-primary btn-block" id="subscribe-action-btn">1. ${esc(theme.sub.button)}</a>
-    <p class="error-msg" id="locker-error">Please complete step 1 before checking status!</p>
+    <p class="error-msg" id="locker-error" role="alert">Please complete step 1 before checking status!</p>
     <button class="btn btn-block" type="button" id="verify-action-btn">2. Check Verification</button>
   </div>`
     : "";
@@ -598,11 +578,15 @@ export function profilePage({ viewer, profile, theme, links, files, songs, ticke
 <meta name="description" content="${esc(desc)}">
 <meta property="og:title" content="${esc(name)} · stripes.lol/${esc(profile.username)}">
 <meta property="og:description" content="${esc(desc)}">
-${avatar ? `<meta property="og:image" content="${esc(avatar)}">` : ""}
+${avatar ? `<meta property="og:image" content="${esc(abs(avatar))}">` : ""}
+<meta property="og:url" content="${SITE}/${esc(profile.username)}">
+<meta property="og:site_name" content="stripes.lol">
+<meta property="og:type" content="profile">
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="${esc(avatar || "/assets/img/cat.png")}">
 <link rel="stylesheet" href="/assets/app/hub-base.css?v=${V}">
-${fontHref ? `<link rel="stylesheet" href="${fontHref}">` : ""}
+${fontHref ? `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${fontHref}">` : ""}
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="/assets/app/hub.css?v=${V}">
 ${turnstileKey ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>' : ""}
 <style>
@@ -644,8 +628,8 @@ ${fileHtml}
   </main>
  </div>
   <footer class="hub-foot">
-    ${theme.showViews ? `<span class="hub-views" title="Profile views">${ICON_SVG.eye}<b id="views">${fmtNum(profile.views)}</b> views</span>` : "<span></span>"}
-    <button class="hub-report report" type="button" data-kind="profile" data-target="${esc(profile.username)}" title="Report this page">${ICON_SVG.flag}</button>
+    ${theme.showViews ? `<span class="hub-views" title="Profile views">${ICON_SVG.eye}<b id="views">${fmtNum(profile.views)}</b> ${profile.views === 1 ? "view" : "views"}</span>` : "<span></span>"}
+    <button class="hub-report report" type="button" data-kind="profile" data-target="${esc(profile.username)}" title="Report this page" aria-label="Report this page">${ICON_SVG.flag}</button>
   </footer>
 </div>
 </div>
@@ -653,8 +637,8 @@ ${fileHtml}
 ${theme.hideTag && profile.premium ? "" : '<a class="hub-made" href="/">stripes.lol</a>'}
 ${viewer?.id === profile.id ? '<a class="hub-edit" href="/dashboard">Edit page</a>' : ""}
 <script id="pdata" type="application/json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>
-<script src="/assets/js/site.js" defer></script>
-${theme.glow && !theme.cursorFile ? '<script src="/assets/js/cursor.js" defer></script>' : ""}
+<script src="/assets/js/site.js?v=${V}" defer></script>
+${theme.glow && !theme.cursorFile ? `<script src="/assets/js/cursor.js?v=${V}" defer></script>` : ""}
 <script src="/assets/app/hub-intro.js?v=${V}" defer></script>
 <script src="/assets/app/hub-player.js?v=${V}" defer></script>
 <script src="/assets/app/hub-nav.js?v=${V}" defer></script>
@@ -667,23 +651,23 @@ ${custom ? `<script src="/assets/app/custom.js?v=${V}" defer></script>` : ""}
 
 // ---------- misc ----------
 
-export function messagePage({ user, title, text, status = "" }) {
-  const body = `<main class="narrow"><section class="card file-card">${status ? `<p class="big-status">${esc(status)}</p>` : ""}<h1>${esc(title)}</h1><p class="muted">${text}</p><a class="btn btn-primary" href="/">Home</a></section></main>`;
+export function messagePage({ user, title, text, status = "", action = null }) {
+  const body = `<main class="narrow"><section class="card file-card">${status ? `<p class="big-status">${esc(status)}</p>` : ""}<h1>${esc(title)}</h1><p class="muted">${text}</p>${action ? `<a class="btn btn-primary" href="${esc(action.href)}">${esc(action.label)}</a><p class="msg-alt"><a class="link-btn" href="/">Back to home</a></p>` : `<a class="btn btn-primary" href="/">Back to home</a>`}</section></main>`;
   return shell({ title: `${title} · stripes.lol`, body, user });
 }
 
 export function termsPage({ user }) {
-  const body = `<main class="narrow"><section class="card prose" style="margin-top:70px">
+  const body = `<main class="rules wrap"><section class="prose">
 <h1>Rules</h1>
 <p class="muted">stripes.lol is for your own page and the files you have the right to share. Breaking these gets pages and files removed and accounts banned.</p>
 <ul>
 <li>No malware, stolen accounts, or anything meant to hurt people's devices or accounts.</li>
 <li>No illegal content, no content sexualising minors, no gore, no hate.</li>
 <li>No harassment or impersonation, and no posting other people's private info.</li>
-<li>Don't bot your views. Fake views are filtered, and repeat attempts get you removed from the leaderboard.</li>
+<li>Don't bot your views. Fake views are filtered out, and repeat attempts can get you removed from the leaderboard.</li>
 <li>Premium is a one-time $5 purchase and is tied to your account.</li>
 </ul>
-<p class="muted">See something that breaks these? Use the flag button on the page or file.</p>
+<p class="muted">See something that breaks these? Use the Report button (the flag) on the page or file.</p>
 </section></main>`;
   return shell({ title: "Rules · stripes.lol", body, user });
 }

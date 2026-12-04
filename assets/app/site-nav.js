@@ -74,8 +74,17 @@
     var path = target(a);
     if (!path) return;
     e.preventDefault();
+    var href = a.getAttribute("href") || "", hash = (href.match(/#([\w-]+)$/) || [])[1];
+    // The address bar does not change, so remember that this visit is about Premium.
+    if (/[?&]next=premium/.test(href)) { try { sessionStorage.setItem("stripes_next", "premium"); } catch (err) {} }
+    // moving on to any other page drops that intent
+    else if (!/^\/(login|signup)(\?|$)/.test(path)) { try { sessionStorage.removeItem("stripes_next"); } catch (err) {} }
     if (path === current) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
-    go(path, true);
+    go(path, true).then(function () {
+      if (!hash) return;
+      // a link to a part of the page (like the comparison table) ends up there, not at the top
+      setTimeout(function () { var t = document.getElementById(hash); if (t) t.scrollIntoView({ block: "start" }); }, 380);
+    });
   });
 
   // The claim form on the home page ("stripes.lol/<name>" → sign up) also stays in place.

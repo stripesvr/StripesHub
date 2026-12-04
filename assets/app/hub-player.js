@@ -34,6 +34,7 @@
   }
 
   function current() { return songs[order[pos]]; }
+  var badSongs = 0; // songs in a row that would not play
 
   function updateToggle() {
     if (!toggle) return;
@@ -43,6 +44,7 @@
 
   function play() {
     if (!songs.length || !audio) return;
+    badSongs = 0;
     if (!order.length) { order = shuffled(); pos = 0; audio.src = current().src; }
     audio.volume = vol();
     ensureGraph();
@@ -57,6 +59,16 @@
       var done = order[pos];
       pos += 1;
       if (pos >= order.length) { order = shuffled(done); pos = 0; }
+      audio.src = current().src;
+      audio.play().catch(function () {});
+    });
+    audio.addEventListener("playing", function () { badSongs = 0; });
+    audio.addEventListener("error", function () {
+      badSongs += 1;
+      if (!order.length) return;
+      if (badSongs >= songs.length) { playing = false; updateToggle(); return; } // every song failed: stop trying
+      pos += 1;
+      if (pos >= order.length) { order = shuffled(); pos = 0; }
       audio.src = current().src;
       audio.play().catch(function () {});
     });
@@ -184,10 +196,29 @@
     var started = false;
     document.addEventListener("pointerdown", function () { if (!started) { started = true; play(); } }, { once: true });
   } else if (overlay) {
-    overlay.addEventListener("click", function () {
+    var cta = document.getElementById("enter-status");
+    // On a touch screen the standard wording says "tap".
+    if (cta && window.matchMedia && matchMedia("(pointer: coarse)").matches && /^click to enter/i.test(cta.textContent)) cta.textContent = cta.textContent.replace(/^click/i, "Tap");
+    var enterPage = function () {
+      if (overlay.classList.contains("hidden")) return;
       overlay.classList.add("hidden");
+      overlay.tabIndex = -1;
+      if (site) site.inert = false;
+      if (dockEl) dockEl.inert = false;
+      if (site && document.activeElement === overlay) { site.tabIndex = -1; site.style.outline = "none"; site.focus({ preventScroll: true }); }
       showPage();
       play();
+    };
+    overlay.addEventListener("click", enterPage);
+    // Keyboard: Enter or Space opens the page too.
+    overlay.setAttribute("role", "button");
+    overlay.tabIndex = 0;
+    if (site) site.inert = true; // nothing behind the enter screen takes focus yet
+    var dockEl = document.querySelector(".dock");
+    if (dockEl) dockEl.inert = true;
+    document.addEventListener("keydown", function (e) {
+      if (overlay.classList.contains("hidden") || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); enterPage(); }
     });
   }
   // The intro (assets/app/hub-intro.js) shows the page its own way.
@@ -290,6 +321,8 @@
       try { localStorage.setItem(key, "1"); } catch (e) {}
       modal.style.display = "none";
       list.style.display = "";
+      var firstLink = list.querySelector("a, button");
+      if (firstLink) firstLink.focus({ preventScroll: true });
     });
   })();
 
@@ -316,9 +349,8 @@
   var uid = document.querySelector(".uid");
   if (uid) uid.addEventListener("click", function () {
     var n = (uid.getAttribute("data-uid") || "").replace(/\D/g, "");
-    if (navigator.clipboard) navigator.clipboard.writeText(n);
-    uid.classList.add("copied");
-    setTimeout(function () { uid.classList.remove("copied"); }, 1200);
+    var done = function () { uid.classList.add("copied"); setTimeout(function () { uid.classList.remove("copied"); }, 1200); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(n).then(done, function () {});
   });
 
   // In the dashboard preview the "Edit page" button would cover the page.
@@ -341,7 +373,7 @@
       keepalive: true,
     })
       .then(function (r) { return r.json(); })
-      .then(function (res) { var v = document.getElementById("views"); if (res.counted && res.views && v) v.textContent = Number(res.views).toLocaleString("en-US"); })
+      .then(function (res) { var v = document.getElementById("views"); if (res.counted && res.views && v) { v.textContent = Number(res.views).toLocaleString("en-US"); if (v.nextSibling && v.nextSibling.nodeType === 3) v.nextSibling.textContent = Number(res.views) === 1 ? " view" : " views"; } })
       .catch(function () {});
   }
   var shown = 0, last = Date.now();

@@ -30,7 +30,7 @@ export function sessionCookie(token, maxAge = SESSION_DAYS * 86400) {
   return `sid=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 }
 
-function readCookie(req, name) {
+export function readCookie(req, name) {
   const raw = req.headers.get("cookie") || "";
   for (const part of raw.split(";")) {
     const [k, ...v] = part.trim().split("=");
