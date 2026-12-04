@@ -1,0 +1,573 @@
+// stripes.lol: profiles, file sharing, leaderboard and premium, on one Cloudflare Worker.
+// Everything that isn't handled here (the mod hub pages, downloads, music, images) is served
+// straight from the static files in the repo.
+
+import { json, fail, htmlResponse, randomId, now, clientIp, networkOf, allow, sameOrigin, parseJson, safeEqual, sha256 } from "./util.js";
+import { hashPassword, newSalt, createSession, sessionCookie, currentUser, endSession } from "./auth.js";
+import { cleanTheme, cleanLinks, mergeOwnerTheme, DEFAULT_THEME, DEFAULT_SUB, SONGS_FREE, SONGS_PREMIUM } from "./theme.js";
+import { viewTicket, countView, leaderboard } from "./views.js";
+import { limits, put, get, remove, usingR2, readFile, removeFile, removeChunks, CHUNK } from "./storage.js";
+import { challenge, checkSignup } from "./antispam.js";
+import { checkoutReady, createCheckout, handleWebhook } from "./stripe.js";
+import * as P from "./pages.js";
+
+const NAME = /^[a-z0-9_]{1,20}$/;
+const RESERVED = new Set(
+  ("api f m dashboard login signup logout leaderboard premium admin mods terms rules settings assets downloads old tools " +
+    "src static www help support about root null undefined index home explore search upload files file user users u p me " +
+    "builder works test idk delta frida n5 iistupid moonlitv2 rootbp singularity standy stripesadb unreleased driftrinth " +
+    "favicon robots sitemap stripeshub staff mod moderator official guns").split(" ")
+);
+const MEDIA_TYPES = {
+  avatar: /^image\/(png|jpeg|gif|webp)$/,
+  bg: /^(image\/(png|jpeg|gif|webp)|video\/(mp4|webm))$/,
+  music: /^audio\/(mpeg|mp4|x-m4a|aac|ogg|wav|webm)$/,
+  cursor: /^image\/(png|gif|webp)$/,
+  badge: /^image\/(png|jpeg|gif|webp)$/,
+  font: /^font\/(woff2|woff|ttf|otf)$/,
+};
+const FONT_EXT = { woff2: "font/woff2", woff: "font/woff", ttf: "font/ttf", otf: "font/otf" };
+
+// Stored theme merged over the defaults (older rows may miss newer fields).
+function themeOf(row) {
+  const raw = parseJson(row.theme, {});
+  return { ...DEFAULT_THEME, ...raw, sub: { ...DEFAULT_SUB, ...(raw.sub || {}) } };
+}
+
+export default {
+  // Daily cleanup (cron in wrangler.jsonc): expired sessions, old view records and rate-limit counters.
+  async scheduled(event, env) {
+    const t = now();
+    const { results: stale } = await env.DB.prepare("SELECT id, next FROM uploads WHERE created_at < ?").bind(t - 86400).all();
+    for (const up of stale) {
+      await removeChunks(env, up.id, up.next);
+      await env.DB.prepare("DELETE FROM uploads WHERE id = ?").bind(up.id).run();
+    }
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(t),
+      env.DB.prepare("DELETE FROM counters WHERE window < ?").bind(t - 3 * 86400),
+      env.DB.prepare("DELETE FROM view_log WHERE day < ?").bind(new Date((t - 40 * 86400) * 1000).toISOString().slice(0, 10)), // keeps the 14-day chart
+    ]);
+  },
+
+  async fetch(req, env, ctx) {
+    try {
+      return await route(req, env, ctx);
+    } catch (e) {
+      console.error(e && e.stack ? e.stack : e);
+      return new URL(req.url).pathname.startsWith("/api/") ? fail(500, "Something went wrong.") : new Response("Something went wrong.", { status: 500 });
+    }
+  },
+};
+
+async function route(req, env, ctx) {
+  const url = new URL(req.url);
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  const method = req.method;
+
+  if (path.startsWith("/api/")) return api(req, env, url, path, method);
+
+  if (method !== "GET" && method !== "HEAD") return new Response("Method not allowed", { status: 405 });
+
+  // Old address of the mod hub home.
+  if (path === "/index.html" || path === "/mods.html" || path === "/mods") return Response.redirect(url.origin + "/stripes", 301);
+
+  const user = await currentUser(req, env);
+
+  if (path === "/") {
+    const stats = await env.DB.prepare(
+      "SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COALESCE(SUM(views),0) FROM users) AS views, (SELECT COUNT(*) FROM files) AS files, (SELECT COUNT(*) FROM users WHERE premium = 1) AS premium"
+    ).first();
+    const top = await leaderboard(env, "all", 6);
+    return htmlResponse(P.landingPage({ user, stats, top }));
+  }
+  if (path === "/login") return user ? redirect(url, "/dashboard") : htmlResponse(P.authPage({ mode: "login", user }));
+  if (path === "/signup") {
+    if (user) return redirect(url, "/dashboard");
+    return htmlResponse(P.authPage({ mode: "signup", user, name: (url.searchParams.get("name") || "").slice(0, 20), turnstileKey: env.TURNSTILE_SITEKEY }));
+  }
+  if (path === "/dashboard") return user ? htmlResponse(P.dashboardPage({ user })) : redirect(url, "/login");
+  if (path === "/admin") return user?.is_admin ? htmlResponse(P.adminPage({ user })) : notFound(user);
+  if (path === "/leaderboard") {
+    const range = url.searchParams.get("range") === "month" ? "month" : "all";
+    return htmlResponse(P.leaderboardPage({ user, rows: await leaderboard(env, range, 50), range }));
+  }
+  if (path === "/premium") return redirect(url, "/pricing" + url.search);
+  if (path === "/pricing") return htmlResponse(P.pricingPage({ user, ready: checkoutReady(env), paid: url.searchParams.has("paid") }));
+  if (path === "/terms" || path === "/rules") return htmlResponse(P.termsPage({ user }));
+
+  let m;
+  if ((m = path.match(/^\/f\/([A-Za-z0-9]{6,16})(\/dl)?$/))) return filePage(req, env, ctx, user, m[1], !!m[2]);
+  if ((m = path.match(/^\/m\/([A-Za-z0-9]{6,16})$/))) return mediaFile(env, ctx, m[1]);
+
+  // Static files from the repo (mod hub, downloads, music, images, app scripts).
+  const asset = await env.ASSETS.fetch(req);
+  if (asset.status !== 404) return asset;
+
+  // Profiles: stripes.lol/<username>
+  const name = path.slice(1).toLowerCase();
+  if (NAME.test(name)) return profile(req, env, user, name);
+  return notFound(user);
+}
+
+function redirect(url, to) {
+  return Response.redirect(url.origin + to, 302);
+}
+
+function notFound(user) {
+  return htmlResponse(P.messagePage({ user, status: "404", title: "Nothing here", text: 'This page doesn\'t exist yet. <a href="/signup">Claim it?</a>' }), 404);
+}
+
+// ---------- profiles ----------
+
+function mediaUrl(id) {
+  return `/m/${id}`;
+}
+
+async function profile(req, env, viewer, name) {
+  const row = await env.DB.prepare("SELECT * FROM users WHERE username = ?").bind(name).first();
+  if (!row || (!row.pass_hash && row.id !== 1)) return htmlResponse(P.messagePage({ user: viewer, status: "404", title: `stripes.lol/${name} is free`, text: `Nobody has this name yet. <a href="/signup?name=${encodeURIComponent(name)}">Claim it</a>` }), 404);
+  if (row.banned) return htmlResponse(P.messagePage({ user: viewer, title: "Page unavailable", text: "This page was removed for breaking the rules." }), 410);
+
+  const theme = themeOf(row);
+  const { results: media } = await env.DB.prepare("SELECT id, kind, name, type FROM files WHERE user_id = ? AND kind IN ('bg','music','cursor','badge','font')").bind(row.id).all();
+  const byId = Object.fromEntries(media.map((f) => [f.id, f]));
+  if (theme.background === "upload") {
+    const f = byId[theme.bgFile];
+    if (!f) theme.background = "none";
+    else theme.bgIsVideo = f.type.startsWith("video/");
+  }
+  if (!byId[theme.cursorFile]) theme.cursorFile = null;
+  if (!byId[theme.badgeFile]) theme.badgeFile = null;
+  if (!byId[theme.fontFile]) theme.fontFile = null;
+  if (theme.font === "custom" && !theme.fontFile) theme.font = DEFAULT_THEME.font;
+  if (theme.background === "rain" && !row.is_admin) theme.background = "none";
+  const songs = theme.musicFiles.filter((id) => byId[id]).map((id) => ({ src: mediaUrl(id), title: byId[id].name.replace(/\.[a-z0-9]{2,4}$/i, "") }));
+  for (const path of theme.music) songs.push({ src: path, title: path.split("/").pop().replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").replace(/\b[a-z0-9]/g, (c) => c.toUpperCase()) });
+  const links = parseJson(row.links, []);
+  const { results: files } = await env.DB.prepare(
+    "SELECT id, name, size FROM files WHERE user_id = ? AND kind = 'file' AND public = 1 ORDER BY created_at DESC LIMIT 30"
+  ).bind(row.id).all();
+  // ?preview=1 is the owner's live preview inside the editor: no enter screen, no view counted.
+  const preview = new URL(req.url).searchParams.has("preview") && viewer?.id === row.id;
+  const ticket = preview ? "" : await viewTicket(req, env, row.id);
+  return htmlResponse(P.profilePage({ viewer, profile: row, theme, links, files, songs, ticket, preview, turnstileKey: env.TURNSTILE_SITEKEY, mediaUrl }));
+}
+
+// ---------- files ----------
+
+async function filePage(req, env, ctx, user, id, download) {
+  const file = await env.DB.prepare("SELECT * FROM files WHERE id = ? AND kind = 'file'").bind(id).first();
+  const owner = file && (await env.DB.prepare("SELECT username, banned FROM users WHERE id = ?").bind(file.user_id).first());
+  if (!file || !owner || owner.banned) return notFound(user);
+  if (!download) return htmlResponse(P.filePage({ user, file, owner }));
+
+  const body = await readFile(env, ctx, file);
+  if (!body) return notFound(user);
+  // Count at most one download per network per file per day.
+  ctx.waitUntil(
+    (async () => {
+      const key = await sha256(`${env.VIEW_SECRET}|${networkOf(clientIp(req))}`);
+      if (await allow(env, `dl:${file.id}:${key}`, 1, 86400)) {
+        await env.DB.prepare("UPDATE files SET downloads = downloads + 1 WHERE id = ?").bind(file.id).run();
+      }
+    })()
+  );
+  // Always a download, never shown in the browser, so uploads can't act as pages on stripes.lol.
+  return new Response(body, {
+    headers: {
+      "content-type": "application/octet-stream",
+      "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+      "content-length": String(file.size),
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; sandbox",
+      "cache-control": "private, no-store",
+    },
+  });
+}
+
+async function mediaFile(env, ctx, id) {
+  const file = await env.DB.prepare("SELECT f.*, u.banned FROM files f JOIN users u ON u.id = f.user_id WHERE f.id = ? AND f.kind != 'file'").bind(id).first();
+  if (!file || file.banned || !MEDIA_TYPES[file.kind]?.test(file.type)) return new Response("Not found", { status: 404 });
+  const body = await readFile(env, ctx, file);
+  if (!body) return new Response("Not found", { status: 404 });
+  return new Response(body, {
+    headers: {
+      "content-type": file.type,
+      "content-length": String(file.size),
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; sandbox",
+      "cache-control": "public, max-age=86400",
+    },
+  });
+}
+
+// ---------- API ----------
+
+async function api(req, env, url, path, method) {
+  if (path === "/api/stripe/webhook" && method === "POST") {
+    if (!checkoutReady(env)) return fail(503, "Payments are not set up.");
+    return handleWebhook(req, env);
+  }
+  if (method !== "GET" && !sameOrigin(req)) return fail(403, "Bad origin.");
+
+  const user = await currentUser(req, env);
+  const rawUpload = method === "PUT" && path.startsWith("/api/upload/");
+  const body = method === "POST" && !rawUpload ? await req.json().catch(() => ({})) : {};
+
+  switch (`${method} ${path}`) {
+    case "GET /api/signup/challenge":
+      return json(await challenge(req, env), 200, { "cache-control": "no-store" });
+    case "POST /api/signup":
+      return signup(req, env, body);
+    case "POST /api/login":
+      return login(req, env, body);
+    case "POST /api/logout":
+      await endSession(req, env);
+      return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0) });
+    case "POST /api/view":
+      return json(await countView(req, env, user, body));
+    case "GET /api/leaderboard":
+      return json(await leaderboard(env, url.searchParams.get("range") === "month" ? "month" : "all"));
+    case "POST /api/report":
+      return report(req, env, body);
+  }
+
+  if (!user) return fail(401, "Log in first.");
+
+  switch (`${method} ${path}`) {
+    case "GET /api/me":
+      return me(env, user);
+    case "POST /api/profile":
+      return saveProfile(env, user, body);
+    case "POST /api/password":
+      return changePassword(env, user, body);
+    case "POST /api/account/delete":
+      return deleteAccount(env, user, body);
+    case "POST /api/upload/start":
+      return startUpload(env, user, body);
+    case "POST /api/premium/checkout": {
+      if (user.premium) return fail(400, "You already have premium.");
+      if (!checkoutReady(env)) return fail(503, "Checkout isn't switched on yet.");
+      return json({ url: await createCheckout(env, user, url.origin) });
+    }
+  }
+
+  let m;
+  if ((m = path.match(/^\/api\/upload\/([A-Za-z0-9]{10})(?:\/(\d+|finish))?$/))) {
+    const up = await env.DB.prepare("SELECT * FROM uploads WHERE id = ? AND user_id = ?").bind(m[1], user.id).first();
+    if (!up) return fail(404, "That upload expired. Try again.");
+    if (method === "PUT" && m[2] && m[2] !== "finish") return putChunk(req, env, up, Number(m[2]));
+    if (method === "POST" && m[2] === "finish") return finishUpload(env, user, up);
+    if (method === "DELETE" && !m[2]) {
+      await removeChunks(env, up.id, up.next);
+      await env.DB.prepare("DELETE FROM uploads WHERE id = ?").bind(up.id).run();
+      return json({ ok: true });
+    }
+  }
+  if ((m = path.match(/^\/api\/files\/([A-Za-z0-9]{6,16})$/))) {
+    const file = await env.DB.prepare("SELECT * FROM files WHERE id = ? AND user_id = ?").bind(m[1], user.id).first();
+    if (!file) return fail(404, "File not found.");
+    if (method === "DELETE") return deleteFile(env, file);
+    if (method === "POST") {
+      const name = String(body.name ?? file.name).trim().slice(0, 120) || file.name;
+      const pub = body.public === undefined ? file.public : body.public ? 1 : 0;
+      await env.DB.prepare("UPDATE files SET name = ?, public = ? WHERE id = ?").bind(name, pub, file.id).run();
+      return json({ ok: true });
+    }
+  }
+
+  if (path.startsWith("/api/admin/")) {
+    if (!user.is_admin) return fail(403, "Admins only.");
+    return admin(env, user, method, path, url, body);
+  }
+  return fail(404, "Unknown endpoint.");
+}
+
+async function signup(req, env, body) {
+  const username = String(body.username || "").toLowerCase().trim();
+  const password = String(body.password || "");
+  if (!NAME.test(username)) return fail(400, "Names are 1-20 letters, numbers or underscores.");
+  if (password.length < 8 || password.length > 200) return fail(400, "Use a password of at least 8 characters.");
+  // The owner's reserved name skips the spam checks (it needs the claim code anyway).
+  const taken = await env.DB.prepare("SELECT id, pass_hash FROM users WHERE username = ?").bind(username).first();
+  const reserved = taken && !taken.pass_hash;
+  // Say a name is taken before running the checks, so a taken name doesn't use up a sign-up.
+  if ((taken && !reserved) || RESERVED.has(username)) return fail(409, "That name is taken.");
+  if (!reserved) {
+    const problem = await checkSignup(req, env, body);
+    if (problem) return fail(problem.startsWith("Too many") || problem.startsWith("Sign-ups are busy") ? 429 : 400, problem, { retry: true });
+  }
+
+  const salt = newSalt();
+  const hash = await hashPassword(password, salt);
+  const existing = await env.DB.prepare("SELECT id, pass_hash FROM users WHERE username = ?").bind(username).first();
+
+  let id;
+  if (existing && !existing.pass_hash) {
+    // A reserved name (the owner's). Only the claim code unlocks it.
+    if (!env.OWNER_CLAIM || !safeEqual(String(body.claim || ""), env.OWNER_CLAIM)) return fail(409, "That name is reserved.", { needsClaim: true });
+    await env.DB.prepare("UPDATE users SET pass_hash = ?, pass_salt = ? WHERE id = ?").bind(hash, salt, existing.id).run();
+    id = existing.id;
+  } else {
+    if (existing || RESERVED.has(username)) return fail(409, "That name is taken.");
+    const row = await env.DB.prepare(
+      "INSERT INTO users (username, display_name, pass_hash, pass_salt, created_at, links, theme) VALUES (?, ?, ?, ?, ?, '[]', ?) RETURNING id"
+    ).bind(username, username, hash, salt, now(), JSON.stringify(DEFAULT_THEME)).first();
+    id = row.id;
+  }
+  const token = await createSession(env, id);
+  return json({ ok: true, username }, 200, { "set-cookie": sessionCookie(token) });
+}
+
+async function login(req, env, body) {
+  const username = String(body.username || "").toLowerCase().trim();
+  if (!(await allow(env, `login:${networkOf(clientIp(req))}`, 20, 900)) || !(await allow(env, `login-user:${username}`, 10, 900))) {
+    return fail(429, "Too many tries. Wait 15 minutes.");
+  }
+  const row = await env.DB.prepare("SELECT id, pass_hash, pass_salt, banned FROM users WHERE username = ?").bind(username).first();
+  const hash = row?.pass_hash ? await hashPassword(String(body.password || ""), row.pass_salt) : await hashPassword("x", "dummy-salt");
+  if (!row?.pass_hash || !safeEqual(hash, row.pass_hash)) return fail(401, "Wrong name or password.");
+  if (row.banned) return fail(403, "This account is banned.");
+  const token = await createSession(env, row.id);
+  return json({ ok: true, username }, 200, { "set-cookie": sessionCookie(token) });
+}
+
+async function usage(env, userId) {
+  const row = await env.DB.prepare(
+    "SELECT (SELECT COALESCE(SUM(size), 0) FROM files WHERE user_id = ?1) + (SELECT COALESCE(SUM(size), 0) FROM uploads WHERE user_id = ?1) AS used"
+  ).bind(userId).first();
+  return row.used;
+}
+
+async function me(env, user) {
+  const { results: files } = await env.DB.prepare(
+    "SELECT id, kind, name, type, size, created_at, downloads, public FROM files WHERE user_id = ? ORDER BY created_at DESC"
+  ).bind(user.id).all();
+  const since = new Date(Date.now() - 13 * 86400000).toISOString().slice(0, 10);
+  const { results: daily } = await env.DB.prepare("SELECT day, COUNT(*) AS n FROM view_log WHERE profile_id = ? AND day >= ? GROUP BY day").bind(user.id, since).all();
+  const rank = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE banned = 0 AND views > ?").bind(user.views).first();
+  const total = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
+  return json({
+    daily,
+    rank: rank.n + 1,
+    totalUsers: total.n,
+    user: {
+      id: user.id,
+      username: user.username,
+      display_name: user.display_name,
+      bio: user.bio,
+      avatar: user.avatar,
+      premium: !!user.premium,
+      is_admin: !!user.is_admin,
+      views: user.views,
+      created_at: user.created_at,
+    },
+    theme: themeOf(user),
+    links: parseJson(user.links, []),
+    files,
+    used: await usage(env, user.id),
+    limits: limits(env, !!user.premium),
+    storage: usingR2(env) ? "r2" : "kv",
+    checkout: checkoutReady(env),
+  });
+}
+
+async function saveProfile(env, user, body) {
+  const premium = !!user.premium;
+  const { results } = await env.DB.prepare("SELECT id, kind FROM files WHERE user_id = ? AND kind IN ('bg','music','avatar','cursor','badge','font')").bind(user.id).all();
+  const owned = { bg: [], music: [], avatar: [], cursor: [], badge: [], font: [] };
+  for (const f of results) owned[f.kind].push(f.id);
+
+  const { theme, locked } = cleanTheme(body.theme, premium, owned, !!user.is_admin);
+  if (user.is_admin) mergeOwnerTheme(theme, body.theme);
+  const links = cleanLinks(body.links, limits(env, premium).links);
+  const display = String(body.display_name ?? user.display_name).replace(/[\u0000-\u001f]/g, "").trim().slice(0, 32) || user.username;
+  const bio = String(body.bio ?? user.bio).replace(/\r/g, "").slice(0, 300);
+  let avatar = user.avatar;
+  if (body.avatar === null) avatar = null;
+  else if (typeof body.avatar === "string" && (owned.avatar.includes(body.avatar) || (user.is_admin && body.avatar.startsWith("/assets/")))) avatar = body.avatar;
+
+  await env.DB.prepare("UPDATE users SET display_name = ?, bio = ?, avatar = ?, links = ?, theme = ? WHERE id = ?")
+    .bind(display, bio, avatar, JSON.stringify(links), JSON.stringify(theme), user.id)
+    .run();
+  return json({ ok: true, locked, theme, links });
+}
+
+async function changePassword(env, user, body) {
+  const old = await hashPassword(String(body.old || ""), user.pass_salt);
+  if (!safeEqual(old, user.pass_hash)) return fail(401, "Current password is wrong.");
+  const pw = String(body.new || "");
+  if (pw.length < 8 || pw.length > 200) return fail(400, "Use at least 8 characters.");
+  const salt = newSalt();
+  await env.DB.prepare("UPDATE users SET pass_hash = ?, pass_salt = ? WHERE id = ?").bind(await hashPassword(pw, salt), salt, user.id).run();
+  await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id).run();
+  const token = await createSession(env, user.id);
+  return json({ ok: true }, 200, { "set-cookie": sessionCookie(token) });
+}
+
+async function deleteAccount(env, user, body) {
+  const hash = await hashPassword(String(body.password || ""), user.pass_salt);
+  if (!safeEqual(hash, user.pass_hash)) return fail(401, "Password is wrong.");
+  if (user.id === 1) return fail(400, "The owner account can't be deleted here.");
+  const { results } = await env.DB.prepare("SELECT * FROM files WHERE user_id = ?").bind(user.id).all();
+  for (const f of results) await removeFile(env, f);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM files WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM view_log WHERE profile_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id),
+  ]);
+  return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0) });
+}
+
+// Uploads come in three steps so files of any size fit: start (checks type and storage, returns
+// an id), one PUT per CHUNK-sized piece in order, then finish (records the file).
+
+function cleanName(raw) {
+  return String(raw || "file").replace(/[\u0000-\u001f\/\\]/g, "_").trim().slice(0, 120) || "file";
+}
+
+async function startUpload(env, user, body) {
+  const kind = body.kind || "file";
+  if (!["file", "avatar", "bg", "music", "cursor", "badge", "font"].includes(kind)) return fail(400, "Unknown upload type.");
+  if (!(await allow(env, `upload:${user.id}`, 120, 3600))) return fail(429, "Too many uploads. Try again in an hour.");
+  const size = Math.floor(Number(body.size) || 0);
+  let type = String(body.type || "application/octet-stream").split(";")[0].trim().toLowerCase() || "application/octet-stream";
+  if (type === "audio/x-m4a") type = "audio/mp4";
+  // Browsers rarely know a font's type, so go by the file extension.
+  if (kind === "font") type = FONT_EXT[String(body.name || "").toLowerCase().split(".").pop()] || "unknown";
+  const lim = limits(env, !!user.premium);
+  if (size <= 0) return fail(400, "That file is empty.");
+  if (kind !== "file" && !MEDIA_TYPES[kind].test(type)) return fail(415, "That file type isn't allowed here.");
+  if (kind === "cursor" && size > 512 * 1024) return fail(413, "Cursors can be up to 512 KB.");
+  if (kind === "badge" && size > 1024 * 1024) return fail(413, "Badge icons can be up to 1 MB.");
+  if (kind === "font" && size > 5 * 1048576) return fail(413, "Fonts can be up to 5 MB.");
+  if (kind === "badge" && !user.premium) return fail(403, "Custom badges are a Premium feature.");
+  if (kind === "avatar" && size > 15 * 1048576) return fail(413, "Avatars can be up to 15 MB.");
+  const used = await usage(env, user.id);
+  if (used + size > lim.total) {
+    const left = Math.max(0, lim.total - used);
+    return fail(413, `Not enough space: you have ${(left / 1048576).toFixed(1)} MB of your 1 GB left.`);
+  }
+  if (kind === "music") {
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM files WHERE user_id = ? AND kind = 'music'").bind(user.id).first();
+    if (user.premium && n.n >= SONGS_PREMIUM) return fail(413, `You can have up to ${SONGS_PREMIUM} songs. Delete one first.`);
+  }
+  const pending = await env.DB.prepare("SELECT COUNT(*) AS n FROM uploads WHERE user_id = ?").bind(user.id).first();
+  if (pending.n >= 6) return fail(429, "Finish your other uploads first.");
+  const id = randomId(10);
+  const chunks = Math.ceil(size / CHUNK);
+  await env.DB.prepare("INSERT INTO uploads (id, user_id, kind, name, type, size, chunks, next, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)")
+    .bind(id, user.id, kind, cleanName(body.name), type, size, chunks, now())
+    .run();
+  return json({ ok: true, id, chunk: CHUNK, chunks });
+}
+
+async function putChunk(req, env, up, n) {
+  if (n !== up.next) return fail(409, `Expected piece ${up.next}.`, { next: up.next });
+  const expected = n === up.chunks - 1 ? up.size - CHUNK * (up.chunks - 1) : CHUNK;
+  const data = await req.arrayBuffer();
+  if (data.byteLength !== expected) return fail(400, "That piece was cut off. Retrying should fix it.");
+  await put(env, `f/${up.id}/${n}`, data, up.kind === "file" ? "application/octet-stream" : up.type);
+  await env.DB.prepare("UPDATE uploads SET next = next + 1 WHERE id = ? AND next = ?").bind(up.id, n).run();
+  return json({ ok: true, next: n + 1 });
+}
+
+async function finishUpload(env, user, up) {
+  if (up.next !== up.chunks) return fail(409, "Upload isn't complete yet.", { next: up.next });
+  const id = up.id;
+  const kind = up.kind;
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO files (id, user_id, kind, name, type, size, created_at, public, chunks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(id, user.id, kind, up.name, up.type, up.size, now(), kind === "file" ? 1 : 0, up.chunks),
+    env.DB.prepare("DELETE FROM uploads WHERE id = ?").bind(id),
+  ]);
+
+  // Media replaces the previous one of the same kind (premium keeps up to 10 songs), so
+  // storage doesn't fill with old pictures.
+  if (kind !== "file") {
+    const keepOld = kind === "music" && user.premium;
+    if (!keepOld) {
+      const { results } = await env.DB.prepare("SELECT * FROM files WHERE user_id = ? AND kind = ? AND id != ?").bind(user.id, kind, id).all();
+      for (const f of results) {
+        await removeFile(env, f);
+        await env.DB.prepare("DELETE FROM files WHERE id = ?").bind(f.id).run();
+      }
+    }
+    const theme = themeOf(user);
+    if (kind === "avatar") await env.DB.prepare("UPDATE users SET avatar = ? WHERE id = ?").bind(id, user.id).run();
+    if (kind === "bg") Object.assign(theme, { background: "upload", bgFile: id });
+    if (kind === "cursor") theme.cursorFile = id;
+    if (kind === "badge") theme.badgeFile = id;
+    if (kind === "font") Object.assign(theme, { font: "custom", fontFile: id });
+    if (kind === "music") theme.musicFiles = keepOld ? [...theme.musicFiles, id].slice(0, SONGS_PREMIUM) : [id];
+    if (kind !== "avatar") await env.DB.prepare("UPDATE users SET theme = ? WHERE id = ?").bind(JSON.stringify(theme), user.id).run();
+  }
+  return json({ ok: true, id, url: kind === "file" ? `/f/${id}` : `/m/${id}` });
+}
+
+async function deleteFile(env, file) {
+  await removeFile(env, file);
+  await env.DB.prepare("DELETE FROM files WHERE id = ?").bind(file.id).run();
+  if (file.kind !== "file") {
+    const user = await env.DB.prepare("SELECT avatar, theme FROM users WHERE id = ?").bind(file.user_id).first();
+    const theme = themeOf(user);
+    if (theme.bgFile === file.id) Object.assign(theme, { background: "none", bgFile: null });
+    if (theme.cursorFile === file.id) theme.cursorFile = null;
+    if (theme.badgeFile === file.id) theme.badgeFile = null;
+    if (theme.fontFile === file.id) Object.assign(theme, { fontFile: null, font: theme.font === "custom" ? "Comfortaa" : theme.font });
+    theme.musicFiles = theme.musicFiles.filter((m) => m !== file.id);
+    await env.DB.prepare("UPDATE users SET theme = ?, avatar = CASE WHEN avatar = ? THEN NULL ELSE avatar END WHERE id = ?")
+      .bind(JSON.stringify(theme), file.id, file.user_id)
+      .run();
+  }
+  return json({ ok: true });
+}
+
+async function report(req, env, body) {
+  const kind = body.kind === "file" ? "file" : "profile";
+  const target = String(body.target || "").slice(0, 40);
+  const reason = String(body.reason || "").trim().slice(0, 500);
+  if (!target || reason.length < 3) return fail(400, "Say what's wrong.");
+  const who = await sha256(`${env.VIEW_SECRET}|${networkOf(clientIp(req))}`);
+  if (!(await allow(env, `report:${who}`, 10, 86400))) return fail(429, "Too many reports today.");
+  await env.DB.prepare("INSERT INTO reports (kind, target, reason, reporter, created_at) VALUES (?, ?, ?, ?, ?)").bind(kind, target, reason, who, now()).run();
+  return json({ ok: true });
+}
+
+async function admin(env, user, method, path, url, body) {
+  if (method === "GET" && path === "/api/admin/users") {
+    const q = `%${(url.searchParams.get("q") || "").toLowerCase()}%`;
+    const { results } = await env.DB.prepare(
+      "SELECT id, username, display_name, premium, is_admin, banned, views, created_at FROM users WHERE username LIKE ? OR CAST(id AS TEXT) = ? ORDER BY id DESC LIMIT 100"
+    ).bind(q, url.searchParams.get("q") || "").all();
+    return json(results);
+  }
+  if (method === "POST" && path === "/api/admin/user") {
+    const id = Number(body.id);
+    if (!id || id === user.id) return fail(400, "Pick another account.");
+    if (body.premium !== undefined) await env.DB.prepare("UPDATE users SET premium = ?, premium_at = ? WHERE id = ?").bind(body.premium ? 1 : 0, now(), id).run();
+    if (body.banned !== undefined) {
+      await env.DB.prepare("UPDATE users SET banned = ? WHERE id = ?").bind(body.banned ? 1 : 0, id).run();
+      if (body.banned) await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id).run();
+    }
+    if (body.resetViews) await env.DB.prepare("UPDATE users SET views = 0, views_month = 0 WHERE id = ?").bind(id).run();
+    return json({ ok: true });
+  }
+  if (method === "GET" && path === "/api/admin/reports") {
+    const { results } = await env.DB.prepare("SELECT * FROM reports WHERE resolved = 0 ORDER BY id DESC LIMIT 200").all();
+    return json(results);
+  }
+  let m;
+  if (method === "POST" && (m = path.match(/^\/api\/admin\/reports\/(\d+)$/))) {
+    await env.DB.prepare("UPDATE reports SET resolved = 1 WHERE id = ?").bind(Number(m[1])).run();
+    return json({ ok: true });
+  }
+  if (method === "DELETE" && (m = path.match(/^\/api\/admin\/files\/([A-Za-z0-9]{6,16})$/))) {
+    const file = await env.DB.prepare("SELECT * FROM files WHERE id = ?").bind(m[1]).first();
+    if (!file) return fail(404, "File not found.");
+    return deleteFile(env, file);
+  }
+  return fail(404, "Unknown admin endpoint.");
+}

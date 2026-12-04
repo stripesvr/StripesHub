@@ -10,7 +10,8 @@
 
   var TRAIL_MS = 480;
   var TRAIL_MAX = 48;
-  var RED = "242, 166, 90";
+  // Pages can set their own trail colour through the --acc-rgb CSS variable.
+  var RED = (getComputedStyle(document.documentElement).getPropertyValue("--acc-rgb") || "").trim() || "242, 166, 90";
 
   // Trail canvas, drawn beneath the glow ring.
   var canvas = document.createElement("canvas");

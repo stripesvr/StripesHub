@@ -1,0 +1,30 @@
+{
+  // stripes.lol: one Worker for the platform, plus the repo's static files (the mod hub).
+  "name": "stripes-lol",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    // Files in the repo are served first; anything else (/, /login, /<username>, /api) runs the Worker.
+    "directory": "./",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "stripes-lol", "database_id": "c00d589b-9569-4c64-95ef-74ce3efcb12d" }
+  ],
+  // Uploaded files. To move to R2 later: add an r2_buckets entry with binding "FILES".
+  "kv_namespaces": [
+    { "binding": "FILES_KV", "id": "4eb23acfc77341a3bc1ce4f103e8429f" }
+  ],
+  "vars": {
+    "TURNSTILE_SITEKEY": ""
+  },
+  // Secrets (set with `wrangler secret put`): VIEW_SECRET, OWNER_CLAIM,
+  // optional TURNSTILE_SECRET, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET.
+  // stripes.lol and www point straight at this Worker.
+  "routes": [
+    { "pattern": "stripes.lol", "custom_domain": true },
+    { "pattern": "www.stripes.lol", "custom_domain": true }
+  ],
+  "triggers": { "crons": ["17 4 * * *"] },
+  "observability": { "enabled": true }
+}

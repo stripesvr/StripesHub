@@ -1,0 +1,258 @@
+// What a page can look like, and which parts need premium. Everything a user sends is
+// checked here, so the page renderer can trust what it gets.
+//
+// Like guns.lol, uploading your own background, song, avatar and cursor is free.
+// Premium adds more songs, fonts, name effects, typewriter lines, a custom enter screen,
+// a custom badge, stronger blur, more links and more storage.
+
+export const FONTS = {
+  Comfortaa: false, // false = free, true = premium
+  Inter: false,
+  Quicksand: true,
+  Poppins: true,
+  Montserrat: true,
+  "Space Grotesk": true,
+  "JetBrains Mono": true,
+  Pacifico: true,
+  VT323: true,
+  "Press Start 2P": true,
+};
+
+export const EFFECTS = { none: false, glow: false, rainbow: true, shimmer: true, sparkle: true };
+
+export const BACKGROUNDS = {
+  none: { video: null },
+  rain: { video: "/assets/video/rain.mp4", poster: "/assets/video/rain.jpg" },
+};
+
+export const ICONS = {
+  link: { label: "Website" },
+  download: { label: "Download" },
+  youtube: { label: "YouTube", slug: "youtube" },
+  discord: { label: "Discord", slug: "discord" },
+  spotify: { label: "Spotify", slug: "spotify" },
+  instagram: { label: "Instagram", slug: "instagram" },
+  x: { label: "X", slug: "x" },
+  tiktok: { label: "TikTok", slug: "tiktok" },
+  telegram: { label: "Telegram", slug: "telegram" },
+  soundcloud: { label: "SoundCloud", slug: "soundcloud" },
+  paypal: { label: "PayPal", slug: "paypal" },
+  github: { label: "GitHub", slug: "github" },
+  roblox: { label: "Roblox", slug: "roblox" },
+  cashapp: { label: "Cash App", slug: "cashapp" },
+  venmo: { label: "Venmo", slug: "venmo" },
+  playstation: { label: "PlayStation", slug: "playstation" },
+  applemusic: { label: "Apple Music", slug: "applemusic" },
+  gitlab: { label: "GitLab", slug: "gitlab" },
+  twitch: { label: "Twitch", slug: "twitch" },
+  reddit: { label: "Reddit", slug: "reddit" },
+  bluesky: { label: "Bluesky", slug: "bluesky" },
+  kick: { label: "Kick", slug: "kick" },
+  linkedin: { label: "LinkedIn", slug: "linkedin" },
+  steam: { label: "Steam", slug: "steam" },
+  pinterest: { label: "Pinterest", slug: "pinterest" },
+  kofi: { label: "Ko-fi", slug: "kofi" },
+  facebook: { label: "Facebook", slug: "facebook" },
+  threads: { label: "Threads", slug: "threads" },
+  patreon: { label: "Patreon", slug: "patreon" },
+  signal: { label: "Signal", slug: "signal" },
+  whatsapp: { label: "WhatsApp", slug: "whatsapp" },
+  snapchat: { label: "Snapchat", slug: "snapchat" },
+  meta: { label: "Meta", slug: "meta" },
+  bitcoin: { label: "Bitcoin", slug: "bitcoin" },
+  ethereum: { label: "Ethereum", slug: "ethereum" },
+  litecoin: { label: "Litecoin", slug: "litecoin" },
+  email: { label: "Email" },
+};
+
+export const SONGS_FREE = 1;
+export const SONGS_PREMIUM = 10;
+
+export const DEFAULT_SUB = {
+  enabled: false,
+  url: "",
+  title: "Attention",
+  text: "Please Subscribe to my channel before continuing to my site.",
+  button: "Subscribe on YouTube",
+};
+
+export const DEFAULT_THEME = {
+  accent: "#ef4444",
+  text: "#f4f4f5",
+  bg: "#0b0b0d",
+  card: 58, // row/card opacity, %
+  blur: 16, // row/card blur, px
+  font: "Comfortaa",
+  effect: "none",
+  background: "none", // "none" (colour only) or "upload"; "rain" is the owner's own video
+  dim: 35, // how much the background image/video is darkened, %
+  bgFile: null,
+  musicFiles: [], // uploaded songs, shuffled
+  music: [], // site paths (owner only)
+  cursorFile: null,
+  badgeFile: null, // uploaded icon for the custom badge (premium)
+  fontFile: null, // uploaded font, used when font = "custom"
+  lightning: true, // amber lightning on the beat
+  glow: true, // glowing cursor ring and trail
+  search: true,
+  enterText: "Click to Enter...",
+  typewriter: [],
+  badge: "",
+  showUid: true,
+  hideTag: false, // premium: hide the stripes.lol tag in the corner
+  // Layout and look (free)
+  showLink: false, // "stripes.lol/<name>" under the name
+  showViews: true,
+  badgeOwner: true,
+  badgePremium: true,
+  avatarShape: "circle",
+  avatarSize: 100, // %
+  nameSize: 100, // %
+  align: "center",
+  rowStyle: "glass",
+  radius: 14, // px, link rows
+  socialStyle: "accent",
+  enter: true, // "click to enter" screen
+  motion: true, // entrance animations
+  sub: DEFAULT_SUB,
+};
+
+export const CHOICES = {
+  avatarShape: ["circle", "rounded", "square", "hidden"],
+  align: ["center", "left"],
+  rowStyle: ["glass", "solid", "outline", "minimal"],
+  socialStyle: ["accent", "brand", "mono"],
+};
+
+const COLOR = /^#[0-9a-f]{6}$/i;
+
+function clampInt(v, lo, hi, dflt) {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
+}
+
+export function text(v, max) {
+  return String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
+}
+
+function cleanUrl(raw) {
+  let url = text(raw, 300);
+  if (!url) return "";
+  // Links to pages on this site, like /mods.html or /someone.
+  if (/^\/(?!\/)[\w\-./?=&#%]*$/.test(url)) return url;
+  if (!/^[a-z]+:/i.test(url)) url = "https://" + url;
+  try {
+    const u = new URL(url);
+    return ["http:", "https:", "mailto:"].includes(u.protocol) ? u.href : "";
+  } catch {
+    return "";
+  }
+}
+
+// owned = { bg: [ids], music: [ids], cursor: [ids] } of the user's uploaded media.
+export function cleanTheme(input, premium, owned, isOwner = false) {
+  const t = { ...DEFAULT_THEME, sub: { ...DEFAULT_SUB } };
+  const locked = [];
+  const src = input && typeof input === "object" ? input : {};
+
+  for (const key of ["accent", "text", "bg"]) if (COLOR.test(src[key] || "")) t[key] = src[key].toLowerCase();
+  t.card = clampInt(src.card, 0, 100, t.card);
+  t.blur = clampInt(src.blur, 0, 40, t.blur);
+  if (!premium && t.blur > 20) {
+    t.blur = 20;
+    locked.push("blur");
+  }
+  if (src.font === "custom" && owned.font.includes(src.fontFile)) {
+    t.font = "custom";
+    t.fontFile = src.fontFile;
+  } else if (src.font in FONTS) {
+    if (FONTS[src.font] && !premium) locked.push("font");
+    else t.font = src.font;
+  }
+  if (src.effect in EFFECTS) {
+    if (EFFECTS[src.effect] && !premium) locked.push("effect");
+    else t.effect = src.effect;
+  }
+
+  if (src.background === "upload" && owned.bg.includes(src.bgFile)) {
+    t.background = "upload";
+    t.bgFile = src.bgFile;
+  } else if (src.background === "rain" && isOwner) {
+    t.background = "rain";
+  } else {
+    t.background = "none";
+  }
+  t.dim = clampInt(src.dim, 0, 90, t.dim);
+
+  const songs = Array.isArray(src.musicFiles) ? src.musicFiles.filter((id) => owned.music.includes(id)) : [];
+  t.musicFiles = [...new Set(songs)].slice(0, premium ? SONGS_PREMIUM : SONGS_FREE);
+  if (songs.length > t.musicFiles.length) locked.push("music");
+
+  if (owned.cursor.includes(src.cursorFile)) t.cursorFile = src.cursorFile;
+  if (owned.badge.includes(src.badgeFile)) t.badgeFile = src.badgeFile;
+  if (owned.font.includes(src.fontFile)) t.fontFile = src.fontFile;
+  t.lightning = src.lightning !== false;
+  t.glow = src.glow !== false;
+  t.search = src.search !== false;
+  t.showUid = src.showUid !== false;
+
+  const enter = text(src.enterText, 40);
+  if (enter && enter !== DEFAULT_THEME.enterText) {
+    if (!premium) locked.push("enterText");
+    else t.enterText = enter;
+  }
+  const lines = Array.isArray(src.typewriter) ? src.typewriter.map((l) => text(l, 60)).filter(Boolean).slice(0, 4) : [];
+  if (lines.length) {
+    if (!premium) locked.push("typewriter");
+    else t.typewriter = lines;
+  }
+  const badge = text(src.badge, 16);
+  if (badge) {
+    if (!premium) locked.push("badge");
+    else t.badge = badge;
+  }
+
+  for (const key of Object.keys(CHOICES)) if (CHOICES[key].includes(src[key])) t[key] = src[key];
+  t.showLink = src.showLink === true;
+  for (const key of ["showViews", "badgeOwner", "badgePremium", "enter", "motion"]) t[key] = src[key] !== false;
+  t.avatarSize = clampInt(src.avatarSize, 60, 160, t.avatarSize);
+  t.nameSize = clampInt(src.nameSize, 70, 160, t.nameSize);
+  t.radius = clampInt(src.radius, 0, 28, t.radius);
+
+  if (src.hideTag) {
+    if (!premium) locked.push("hideTag");
+    else t.hideTag = true;
+  }
+
+  // Sub blocker: free for everyone.
+  const s = src.sub && typeof src.sub === "object" ? src.sub : {};
+  const subUrl = cleanUrl(s.url);
+  t.sub = {
+    enabled: !!s.enabled && !!subUrl,
+    url: subUrl,
+    title: text(s.title, 40) || DEFAULT_SUB.title,
+    text: text(s.text, 160) || DEFAULT_SUB.text,
+    button: text(s.button, 40) || DEFAULT_SUB.button,
+  };
+  return { theme: t, locked };
+}
+
+export function cleanLinks(input, max) {
+  const out = [];
+  for (const item of Array.isArray(input) ? input : []) {
+    if (out.length >= max) break;
+    const icon = item?.icon in ICONS ? item.icon : "link";
+    let raw = text(item?.url, 300);
+    if (icon === "email" && raw && !raw.startsWith("mailto:")) raw = "mailto:" + raw;
+    const url = cleanUrl(raw);
+    if (!url) continue;
+    out.push({ url, icon, label: text(item?.label, 60) || ICONS[icon].label, desc: text(item?.desc, 100) });
+  }
+  return out;
+}
+
+// Owner-only extras (the stripes page keeps its site-hosted playlist).
+export function mergeOwnerTheme(theme, raw) {
+  if (Array.isArray(raw?.music)) theme.music = raw.music.filter((p) => typeof p === "string" && p.startsWith("/assets/")).slice(0, 40);
+  return theme;
+}

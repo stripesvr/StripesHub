@@ -168,7 +168,7 @@ def subpage(title, h1, body, *, eyebrow="Downloads", h1_id=None, extra_head="", 
         + '    <div class="progress" aria-hidden="true"></div>\n'
         + '    <div class="page">\n'
         + '        <nav class="topbar">\n'
-        + f'            <a class="back" href="index.html">{ICON["back"]}Home</a>\n'
+        + f'            <a class="back" href="/stripes">{ICON["back"]}Home</a>\n'
         + '            <div class="topbar-right">\n'
         + f'                <button class="btn btn-ghost btn-sm" type="button" data-copy-link aria-label="Copy link to this page">{ICON["link"]}<span>Share</span></button>\n'
         + "            </div>\n"
@@ -275,7 +275,7 @@ def build_pages():
         "        </div>\n"
         "    </a>\n"
     )
-    pages["index.html"] = home_page("stripes.lol", index_overlay, HOME_ITEMS)
+    # The hub home now lives at stripes.lol/stripes (rendered by the Worker from the database).
     pages["idk.html"] = home_page("stripes.lol", idk_overlay, IDK_ITEMS)
 
     pages["delta.html"] = subpage(

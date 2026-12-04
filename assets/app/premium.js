@@ -1,0 +1,16 @@
+// "Get premium" button: asks the server for a Stripe Checkout page and goes there.
+(function () {
+  var buy = document.getElementById("buy");
+  if (!buy) return;
+  var err = buy.parentElement.querySelector(".form-error");
+  buy.addEventListener("click", function () {
+    buy.disabled = true;
+    fetch("/api/premium/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (res.url) location.href = res.url;
+        else { err.textContent = res.error || "Checkout failed."; buy.disabled = false; }
+      })
+      .catch(function () { err.textContent = "Couldn't reach the server."; buy.disabled = false; });
+  });
+})();
