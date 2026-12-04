@@ -2,7 +2,7 @@ import { esc, fmtSize, fmtNum } from "./util.js";
 import { FONTS, ICONS, BACKGROUNDS } from "./theme.js";
 
 // Bump when app CSS/JS changes so browsers fetch the new files.
-const V = "20261203g";
+const V = "20261206c";
 
 const FONT_CSS = "https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap";
 
@@ -20,6 +20,10 @@ export const ICON_SVG = {
   gem: svgi('<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21 8 9l4-6 4 6-4 12"/>'),
   users: svgi('<circle cx="9" cy="8" r="4"/><path d="M2 21c1-4 3.5-6 7-6s6 2 7 6"/><path d="M17 4a4 4 0 0 1 0 8"/><path d="M19 15c2 1 3 3 3 6"/>'),
   check: svgi('<path d="M20 6 9 17l-5-5"/>'),
+  pin: svgi('<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
+  work: svgi('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>'),
+  cal: svgi('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+  vol: svgi('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'),
 };
 
 // Default icon for the custom badge when no icon is uploaded.
@@ -123,7 +127,7 @@ function claimForm() {
 </form>`;
 }
 
-const FREE_PERKS = ["1 GB storage, no file-size limit", "Your own background (image or video), up to 3 songs & a cursor", "7 fonts + your own, 7 name effects", "Snow & stars, sparkle trail, glow ring, 3D tilt", "Typewriter lines, custom badge, enter text & tab title", "Sub gate on downloads", "Real view stats", "Up to 12 links"];
+const FREE_PERKS = ["1 GB storage, no file-size limit", "Your own background (image or video), up to 3 songs & a cursor", "7 fonts + your own, 7 name effects", "Snow & stars, sparkle trail, glow ring, 3D tilting buttons", "Typewriter lines, custom badge, enter text & tab title", "Sub gate on downloads", "Real view stats", "Up to 12 links"];
 const PREMIUM_PERKS = ["Your own HTML & CSS: design the page any way you like", "Animated Premium badge", "All 6 background effects (rain, matrix, embers…)", "All 4 cursor trails", "Spin & pulse avatar rings", "Neon, glitch & wave name effects", "Neon link rows", "Link click stats + 30-day views", "Gold name on the leaderboard", "Up to 10 songs on shuffle", "Pixel and code fonts", "4 typewriter lines", "Badge with your own icon", "Hide the stripes.lol tag", "25 links"];
 const COMPARE = [
   ["Custom HTML & CSS", "", "yes"],
@@ -380,11 +384,11 @@ export function authPage({ mode, user, name = "", turnstileKey }) {
 export function dashboardPage({ user }) {
   const body = `<div class="ed" id="dash" data-user="${esc(user.username)}"><div class="ed-loading"><span></span><span></span><span></span></div></div>`;
   return shell({
-    title: "Editor · stripes.lol",
+    title: "Dashboard · stripes.lol",
     body,
     user,
     bodyClass: "ed-body",
-    head: `<link rel="stylesheet" href="/assets/app/editor.css?v=${V}"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?${Object.keys(FONTS).map((f) => "family=" + encodeURIComponent(f)).join("&")}&display=swap">`,
+    head: `<link rel="stylesheet" href="/assets/app/editor.css?v=${V}"><link rel="stylesheet" href="/assets/app/dash.css?v=${V}"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?${Object.keys(FONTS).map((f) => "family=" + encodeURIComponent(f)).join("&")}&display=swap">`,
     scripts: [`/assets/app/editor.js?v=${V}`],
     withFooter: false,
     withNav: false,
@@ -567,11 +571,20 @@ export function profilePage({ viewer, profile, theme, links, files, songs, ticke
     preview,
     fx: { particles: theme.particles, trail: theme.trail, tilt: theme.tilt },
     track: !!profile.premium && !preview,
+    intro: { style: theme.intro, text: theme.introText, speed: theme.introSpeed },
+    tabAnim: theme.tabAnim,
+    volume: theme.volume,
   };
   const customFont = theme.font === "custom" && theme.fontFile;
   const fontHref = customFont ? "" : `https://fonts.googleapis.com/css2?family=${encodeURIComponent(theme.font)}:wght@400;500;600;700&display=swap`;
   const fontFace = customFont ? `@font-face{font-family:"PageFont";src:url("${esc(mediaUrl(theme.fontFile))}");font-display:swap;}` : "";
   const desc = profile.bio ? profile.bio.slice(0, 150) : `${name} on stripes.lol`;
+  const info = [];
+  if (theme.location) info.push(`<span class="hub-chip chip-loc">${ICON_SVG.pin}<span>${esc(theme.location)}</span></span>`);
+  if (theme.work) info.push(`<span class="hub-chip chip-work">${ICON_SVG.work}<span>${esc(theme.work)}</span></span>`);
+  const joined = profile.created_at ? "Joined " + new Date(profile.created_at * 1000).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }) : "";
+  if (theme.showJoined && joined) info.push(`<span class="hub-chip chip-joined">${ICON_SVG.cal}<span>${joined}</span></span>`);
+  const banner = theme.bannerFile ? `<div class="hub-banner"><img src="${esc(mediaUrl(theme.bannerFile))}" alt="" draggable="false"></div>` : "";
   const cursorCss = theme.cursorFile ? `html,body,a,button,.row{cursor:url("${esc(mediaUrl(theme.cursorFile))}") 4 4, auto !important;}` : "";
 
   return `<!DOCTYPE html>
@@ -599,15 +612,17 @@ ${fontFace}
 </style>
 ${custom ? customHead(custom) : ""}
 </head>
-<body class="intro hub${preview ? " preview" : ""} bg-${theme.background} fx-${theme.effect} av-${theme.avatarShape} rows-${theme.rowStyle} soc-${theme.socialStyle} align-${theme.align} ring-${theme.ring}${theme.motion ? "" : " no-motion"}${theme.glow && !theme.cursorFile ? "" : " no-glow"}${custom ? " has-custom custom-" + custom.mode : ""}">
+<body class="intro hub${preview ? " preview" : ""} bg-${theme.background} fx-${theme.effect} av-${theme.avatarShape} rows-${theme.rowStyle} soc-${theme.socialStyle} align-${theme.align} ring-${theme.ring} layout-${theme.layout} intro-is-${theme.intro}${theme.bannerFile ? " has-banner" : ""}${theme.motion ? "" : " no-motion"}${theme.glow && !theme.cursorFile ? "" : " no-glow"}${custom ? " has-custom custom-" + custom.mode : ""}">
 ${background}
 <canvas id="lightning-canvas" aria-hidden="true"></canvas>
 <audio id="bg-audio" preload="none"></audio>
-${songs.length ? `<div class="dock"><button class="music-toggle" type="button" aria-pressed="false"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="music-label">Music off</span></button></div>` : ""}
+${songs.length ? `<div class="dock"><button class="music-toggle" type="button" aria-pressed="false"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="music-label">Music off</span></button><label class="vol" title="Volume">${ICON_SVG.vol}<input type="range" min="0" max="100" value="${theme.volume}" aria-label="Volume"></label></div>` : ""}
 <div id="app">
 <div class="intro-overlay" id="overlay-screen"><div class="intro-cta" id="enter-status">${esc(theme.enterText)}</div></div>
 <div class="main-content" id="site-content">
 <div class="page">
+ <div class="hub-card">
+  ${banner}
   <header class="hero">
     <div class="avatar-wrap">${avatar ? `<img class="avatar" src="${esc(avatar)}" alt="${esc(name)}">` : `<span class="avatar hub-letter">${esc(name.slice(0, 1).toUpperCase())}</span>`}</div>
     <h1 class="hero-title${theme.showUid ? ' uid" data-uid="UID ' + profile.id + '" tabindex="0' : ""}">${esc(name)}</h1>
@@ -615,6 +630,7 @@ ${songs.length ? `<div class="dock"><button class="music-toggle" type="button" a
     ${theme.showLink ? `<p class="hub-handle">stripes.lol/${esc(profile.username)}</p>` : ""}
     ${theme.typewriter.length ? '<p class="hub-type"><span id="type"></span><i class="caret"></i></p>' : ""}
     ${profile.bio ? `<p class="hub-bio">${esc(profile.bio)}</p>` : ""}
+    <div class="hub-info" data-joined="${esc(joined)}"${info.length ? "" : " hidden"}>${info.join("")}</div>
     ${socialHtml ? `<div class="hub-socials">${socialHtml}</div>` : ""}
   </header>
   ${custom ? customBody(custom) : ""}
@@ -626,6 +642,7 @@ ${rowHtml}
 ${fileHtml}
     </nav>
   </main>
+ </div>
   <footer class="hub-foot">
     ${theme.showViews ? `<span class="hub-views" title="Profile views">${ICON_SVG.eye}<b id="views">${fmtNum(profile.views)}</b> views</span>` : "<span></span>"}
     <button class="hub-report report" type="button" data-kind="profile" data-target="${esc(profile.username)}" title="Report this page">${ICON_SVG.flag}</button>
@@ -638,6 +655,7 @@ ${viewer?.id === profile.id ? '<a class="hub-edit" href="/dashboard">Edit page</
 <script id="pdata" type="application/json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>
 <script src="/assets/js/site.js" defer></script>
 ${theme.glow && !theme.cursorFile ? '<script src="/assets/js/cursor.js" defer></script>' : ""}
+<script src="/assets/app/hub-intro.js?v=${V}" defer></script>
 <script src="/assets/app/hub-player.js?v=${V}" defer></script>
 <script src="/assets/app/hub-nav.js?v=${V}" defer></script>
 <script src="/assets/app/hub-fx.js?v=${V}" defer></script>

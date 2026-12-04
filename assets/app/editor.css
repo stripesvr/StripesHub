@@ -467,7 +467,7 @@
 .locked-over { position: absolute; inset: -6px; display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; border-radius: 12px; background: rgba(9, 9, 10, 0.45); color: var(--text); font-size: 0.88rem; }
 .locked-over svg { color: var(--gold); }
 
-/* ---------- easier editing: tab icons, quick themes, swatches, undo, jump-to highlight ---------- */
+/* ---------- easier editing: tab icons, swatches, undo, jump-to highlight ---------- */
 .ed-tab { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; font-size: 0.86rem; }
 @media (max-width: 1360px) { .ed-tab:not(.on) span { display: none; } .ed-tab:not(.on) { padding: 8px 10px; } }
 .ed-tab svg { width: 15px; height: 15px; opacity: 0.75; }
@@ -475,17 +475,6 @@
 #undo:disabled { opacity: 0.35; cursor: default; }
 #undo:disabled:hover { background: none; color: inherit; }
 
-.presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
-@media (max-width: 520px) { .presets { grid-template-columns: repeat(3, 1fr); gap: 7px; } .preset .pv { padding: 8px 6px; } .preset > b { font-size: 0.72rem; } }
-.preset { position: relative; display: grid; gap: 8px; padding: 8px 8px 10px; border: 1px solid var(--line); border-radius: 14px; background: rgba(0, 0, 0, 0.2); color: var(--text); cursor: pointer; text-align: left; transition: transform 0.2s var(--ease), border-color 0.2s; }
-.preset:hover { transform: translateY(-2px); border-color: var(--line-2); }
-.preset:active { transform: scale(0.97); }
-.preset > b { padding: 0 2px; font-size: 0.8rem; font-weight: 600; color: var(--bright); }
-.preset em { position: absolute; top: 12px; right: 12px; padding: 1px 6px; border-radius: 6px; background: rgba(232, 178, 58, 0.9); color: #1a1205; font-size: 0.6rem; font-style: normal; font-weight: 700; text-transform: uppercase; }
-.preset .pv { display: grid; justify-items: center; gap: 5px; padding: 12px 10px; border-radius: 10px; background: var(--pb); }
-.pv-av { width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg, var(--pa), var(--pa2)); box-shadow: 0 0 12px -2px var(--pa); }
-.pv-name { color: var(--pt); font-style: normal; font-weight: 700; font-size: 0.95rem; line-height: 1; }
-.pv-row { width: 100%; height: 9px; border-radius: 5px; background: color-mix(in srgb, var(--pt) 14%, transparent); border: 1px solid color-mix(in srgb, var(--pa) 45%, transparent); }
 
 .cp-wrap { display: grid; gap: 8px; }
 .swatches { display: flex; flex-wrap: wrap; gap: 5px; }

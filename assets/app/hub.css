@@ -243,7 +243,7 @@ body.hub:not(.bg-rain) .bg-video {
 }
 
 /* ---------- sub pages opened in place (hub-nav.js) ---------- */
-.page.in-sub > .hero, .page.in-sub > main.section, .page.in-sub > .sub-locker, .page.in-sub > .hub-foot { display: none !important; }
+.page.in-sub > .hub-card, .page.in-sub > .hero, .page.in-sub > main.section, .page.in-sub > .sub-locker, .page.in-sub > .hub-foot { display: none !important; }
 .page.sub-loading { cursor: progress; }
 .page.sub-loading .row { pointer-events: none; }
 .subview { animation: sub-in .42s cubic-bezier(.2,.8,.2,1) both; }
@@ -286,14 +286,14 @@ body.hub:not(.bg-rain) .bg-video {
 }
 @keyframes badge-shine { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
 .hub .b-owner {
-  border-color: rgba(255, 214, 102, 0.55); color: #fff6dc;
+  border-color: rgba(255, 214, 102, 0.55); color: #fff6dc; color: color-mix(in srgb, #fff6dc 30%, var(--text, #fff));
   background: linear-gradient(135deg, rgba(239, 68, 68, 0.55), rgba(180, 30, 50, 0.35) 45%, rgba(255, 196, 77, 0.35));
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2) inset, 0 6px 22px -8px rgba(255, 120, 60, 0.75);
 }
 .hub .b-owner svg { color: #ffd666; filter: drop-shadow(0 0 6px rgba(255, 214, 102, 0.8)); }
 .hub .b-owner:hover { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2) inset, 0 10px 30px -8px rgba(255, 140, 60, 0.95); }
 .hub .b-premium {
-  border-color: rgba(250, 204, 21, 0.5); color: #fff3c4;
+  border-color: rgba(250, 204, 21, 0.5); color: #fff3c4; color: color-mix(in srgb, #f5c518 42%, var(--text, #fff));
   background: linear-gradient(135deg, rgba(250, 204, 21, 0.28), rgba(180, 120, 10, 0.18) 55%, rgba(255, 255, 255, 0.08));
   box-shadow: 0 6px 20px -10px rgba(250, 204, 21, 0.85);
 }
@@ -383,7 +383,90 @@ body.hub:not(.bg-rain) .bg-video {
 /* Particle and trail layers, tilt */
 .fx-layer { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
 .fx-trail { z-index: 60; }
-.hub .page.tilt { transform-style: preserve-3d; transition: transform 0.25s ease-out; will-change: transform; }
+/* 3D tilt: buttons lean toward the mouse (hub-fx.js sets --rx/--ry and the shine position). */
+.hub.tilt-btns #menu-links .row, .hub.tilt-btns .hub-socials a, .hub.tilt-btns .sub-locker .btn { transition: transform 0.18s ease-out, box-shadow 0.2s, border-color 0.2s; transform-style: preserve-3d; }
+.hub.tilt-btns #menu-links .row.tilting, .hub.tilt-btns .hub-socials a.tilting, .hub.tilt-btns .sub-locker .btn.tilting {
+  transform: perspective(600px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(6px) scale(1.02);
+  background-image: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.16), transparent 60%);
+  box-shadow: 0 14px 30px -14px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(var(--acc-rgb), 0.35);
+}
 @media (prefers-reduced-motion: reduce) {
   .fx-neon .hero-title, .fx-glitch .hero-title, .fx-wave .hero-title, .hub.ring-spin .avatar-wrap::before, .hub.ring-pulse .avatar-wrap::after { animation: none; }
+}
+
+/* ---------- card layout, banner, info line ---------- */
+.hub-card { position: relative; display: flex; flex-direction: column; width: 100%; }
+.hub-banner { position: relative; overflow: hidden; height: 168px; margin: 0 0 -54px; border-radius: 22px; background: rgba(var(--surf2-rgb), 0.6); -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+.hub-banner img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
+.hub.has-banner .avatar-wrap { z-index: 1; }
+.hub.has-banner .avatar { box-shadow: 0 0 0 4px rgba(var(--bg-rgb), 0.85), 0 0 calc(20px + var(--beat-glow, 0px)) rgba(var(--acc-rgb), 0.3); }
+
+.hub.layout-card .page { max-width: 580px; padding-top: 70px; }
+.hub.layout-card .hub-card {
+  padding: 28px 26px 24px; border-radius: 30px;
+  background: color-mix(in srgb, var(--bg) calc(var(--card) * 100%), transparent);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(1.2); backdrop-filter: blur(var(--blur)) saturate(1.2);
+  border: 1px solid rgba(var(--acc-rgb), 0.2);
+  box-shadow: 0 50px 100px -40px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.hub.layout-card .hub-card::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: radial-gradient(90% 50% at 50% 0%, rgba(var(--acc-rgb), 0.14), transparent 70%); pointer-events: none; }
+.hub.layout-card .hub-banner { height: 150px; margin: -28px -26px -56px; border-radius: 30px 30px 0 0; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+.hub.layout-card .hero { margin-bottom: 26px; }
+.hub.layout-card .row { background: rgba(var(--surf2-rgb), 0.45); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.hub.layout-card.rows-outline .row, .hub.layout-card.rows-minimal .row { background: transparent; }
+.hub.layout-card.rows-solid .row { background: rgba(var(--surf3-rgb), 0.9); }
+.hub.layout-card .search input { background: rgba(var(--surf2-rgb), 0.45); }
+.hub.layout-card .hub-foot { padding: 0 8px; }
+@media (max-width: 560px) {
+  .hub.layout-card .page { padding-left: 12px; padding-right: 12px; }
+  .hub.layout-card .hub-card { padding: 22px 16px 18px; border-radius: 24px; }
+  .hub.layout-card .hub-banner { margin: -22px -16px -52px; height: 128px; border-radius: 24px 24px 0 0; }
+  .hub-banner { height: 140px; }
+}
+
+.hub-info { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; margin-top: 14px; color: var(--text-muted); font-size: 0.86rem; }
+.hub-info[hidden] { display: none; }
+.hub-chip { display: inline-flex; align-items: center; gap: 6px; }
+.hub-chip svg { width: 15px; height: 15px; flex: none; color: var(--accent); }
+.hub.align-left .hub-info { justify-content: flex-start; }
+
+/* ---------- volume slider next to the music button ---------- */
+.dock .vol { display: inline-flex; align-items: center; gap: 8px; width: 40px; padding: 0 12px; overflow: hidden; color: var(--text-muted); cursor: pointer; transition: width 0.35s cubic-bezier(.2,.85,.25,1), color 0.2s; }
+.dock .vol svg { width: 16px; height: 16px; flex: none; }
+.dock .vol input { width: 90px; flex: none; margin: 0; accent-color: var(--accent); cursor: pointer; opacity: 0; transition: opacity 0.2s; }
+.dock .vol:hover, .dock .vol:focus-within { width: 142px; color: var(--text); }
+.dock .vol:hover input, .dock .vol:focus-within input { opacity: 1; }
+@media (hover: none) { .dock .vol { width: 142px; } .dock .vol input { opacity: 1; } }
+
+/* ---------- intros (hub-intro.js) ---------- */
+.intro-run .main-content { transition: none !important; }
+html.intro-lock, html.intro-lock body { overflow: hidden !important; }
+.it-card {
+  position: fixed; inset: 0; z-index: 9990; display: grid; place-content: center; justify-items: center; gap: 16px;
+  background: radial-gradient(ellipse at center, rgba(var(--bg-rgb), 0.55), rgba(var(--bg-rgb), 0.94) 75%);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); pointer-events: none; perspective: 700px;
+}
+.it-text { max-width: 94vw; color: var(--text, #fff); font-weight: 800; line-height: 1.05; letter-spacing: 0.02em; white-space: nowrap; text-shadow: 0 0 42px rgba(var(--acc-rgb), 0.55), 0 2px 0 rgba(0, 0, 0, 0.3); }
+.it-text span { display: inline-block; transform-origin: 50% 100%; }
+.it-bar { display: block; width: min(340px, 62vw); height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--accent), var(--accent2, var(--accent)), transparent); box-shadow: 0 0 18px rgba(var(--acc-rgb), 0.8); transform: scaleX(0); }
+.it-card small { color: var(--text-muted); font-size: 0.74rem; font-weight: 600; letter-spacing: 0.32em; text-transform: uppercase; opacity: 0; }
+.intro-bars { position: fixed; inset: 0; z-index: 9991; pointer-events: none; background: radial-gradient(ellipse at center, transparent 52%, rgba(0, 0, 0, 0.6)); }
+.intro-bars::before, .intro-bars::after { content: ""; position: absolute; left: 0; right: 0; height: 9vh; background: #000; }
+.intro-bars::before { top: 0; }
+.intro-bars::after { bottom: 0; }
+.intro-cap { position: fixed; left: 6vw; bottom: calc(9vh + 28px); z-index: 9992; display: grid; gap: 4px; pointer-events: none; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7); }
+.intro-cap small { color: var(--accent); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; }
+.intro-cap b { color: #fff; font-size: clamp(1.3rem, 3.6vw, 2.2rem); font-weight: 800; letter-spacing: -0.01em; }
+.intro-glitching .hero-title, .intro-glitching .row-title, .intro-glitching .hub-bio, .intro-glitching .hub-type { text-shadow: 2px 0 rgba(255, 0, 90, 0.75), -2px 0 rgba(0, 225, 255, 0.75); }
+.intro-glitching .avatar { filter: drop-shadow(3px 0 rgba(255, 0, 90, 0.6)) drop-shadow(-3px 0 rgba(0, 225, 255, 0.6)); }
+.intro-glitching::after { content: ""; position: fixed; inset: 0; z-index: 9990; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 4px); }
+
+/* Keep the stripes.lol tag clear of the Report pill (custom pages) and the music dock (phones). */
+.has-custom .hub-made { bottom: 64px; }
+/* On phones the stripes.lol tag sits under the page instead of floating, so only the music dock
+   and the report button float, and the page leaves room for them at the bottom. */
+@media (max-width: 560px) {
+  .hub-made, .has-custom .hub-made { position: static; display: table; margin: 0 auto 18px; }
+  .hub .page { padding-bottom: 18px; }
+  body.hub { padding-bottom: 72px; }
 }

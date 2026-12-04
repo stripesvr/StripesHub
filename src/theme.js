@@ -1,10 +1,12 @@
 // What a page can look like, and which parts need premium. Everything a user sends is
 // checked here, so the page renderer can trust what it gets.
 //
-// Most customisation is free: uploads, 7 fonts, 7 name effects, snow/stars particles, a sparkle
-// trail, a glow ring, tilt, typewriter lines, a custom enter screen, a badge and a tab title.
-// Premium adds custom HTML/CSS, the rest of the effects and fonts, more songs and links, a badge
-// icon, neon rows, hiding the tag, click stats and the Premium badge.
+// Most customisation is free: uploads, a banner, open or card layout, 7 fonts, 6 name effects,
+// 5 intros, snow/stars particles, a sparkle trail, a glow ring, tilt, typewriter lines, an info
+// line, a custom enter screen, a badge, an animated tab title and the starting volume.
+// Premium adds custom HTML/CSS, the cinematic and glitch intros, the rest of the effects and
+// fonts, more songs and links, a badge icon, neon rows, hiding the tag, click stats and the
+// Premium badge.
 
 export const FONTS = {
   Comfortaa: false, // false = free, true = premium
@@ -81,6 +83,9 @@ export const ICONS = {
 export const SONGS_FREE = 3;
 export const SONGS_PREMIUM = 10;
 
+// What plays after a visitor clicks to enter. true = Premium (free users can try it in their preview).
+export const INTROS = { none: false, fade: false, rise: false, title: false, zoom: false, cinematic: true, glitch: true };
+
 export const DEFAULT_SUB = {
   enabled: false,
   url: "",
@@ -134,6 +139,19 @@ export const DEFAULT_THEME = {
   tilt: false,
   accent2: "#f59e0b", // second colour for gradient names and spinning rings
   tabTitle: "",
+  tabAnim: "none", // "type" types the tab title out, "scroll" scrolls it like a ticker
+  // Card layout, banner and the info line under the bio
+  layout: "open", // "open" (no box) or "card" (everything in one glass card)
+  bannerFile: null,
+  location: "",
+  work: "",
+  showJoined: false,
+  // Intro after "click to enter"
+  intro: "fade",
+  introText: "", // title card text; empty = the page's name
+  introSpeed: "normal",
+  volume: 50, // starting music volume, %
+  onboarded: false, // finished or skipped the setup steps in the dashboard
   sub: DEFAULT_SUB,
 };
 
@@ -142,6 +160,9 @@ export const CHOICES = {
   align: ["center", "left"],
   rowStyle: ["glass", "solid", "outline", "minimal", "neon"],
   socialStyle: ["accent", "brand", "mono"],
+  layout: ["open", "card"],
+  introSpeed: ["slow", "normal", "fast"],
+  tabAnim: ["none", "type", "scroll"],
 };
 
 const COLOR = /^#[0-9a-f]{6}$/i;
@@ -206,6 +227,7 @@ export function cleanTheme(input, premium, owned, isOwner = false) {
 
   if (owned.cursor.includes(src.cursorFile)) t.cursorFile = src.cursorFile;
   if (owned.badge.includes(src.badgeFile)) t.badgeFile = src.badgeFile;
+  if ((owned.banner || []).includes(src.bannerFile)) t.bannerFile = src.bannerFile;
   if (owned.font.includes(src.fontFile)) t.fontFile = src.fontFile;
   t.lightning = src.lightning !== false;
   t.glow = src.glow !== false;
@@ -237,6 +259,16 @@ export function cleanTheme(input, premium, owned, isOwner = false) {
   if (tab) t.tabTitle = tab;
   t.showLink = src.showLink === true;
   for (const key of ["showViews", "badgeOwner", "badgePremium", "enter", "motion"]) t[key] = src[key] !== false;
+  if (src.intro in INTROS) {
+    if (INTROS[src.intro] && !premium) locked.push("intro");
+    else t.intro = src.intro;
+  }
+  t.introText = text(src.introText, 40);
+  t.location = text(src.location, 32);
+  t.work = text(src.work, 32);
+  t.showJoined = src.showJoined === true;
+  t.onboarded = src.onboarded === true;
+  t.volume = clampInt(src.volume, 0, 100, t.volume);
   t.avatarSize = clampInt(src.avatarSize, 60, 160, t.avatarSize);
   t.nameSize = clampInt(src.nameSize, 70, 160, t.nameSize);
   t.radius = clampInt(src.radius, 0, 28, t.radius);

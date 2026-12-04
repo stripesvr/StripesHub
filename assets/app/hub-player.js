@@ -8,7 +8,10 @@
   try { data = JSON.parse(document.getElementById("pdata").textContent); } catch (e) {}
   var songs = Array.isArray(data.songs) ? data.songs : [];
   var RGB = data.rgb || "242, 166, 90";
-  var VOLUME = 0.25;
+  // The page's starting volume (0-100), or the visitor's own pick from the slider last time.
+  var level = typeof data.volume === "number" ? data.volume : 50;
+  try { var saved = localStorage.getItem("stripes_vol_" + data.user); if (saved !== null && saved !== "") level = Number(saved); } catch (e) {}
+  function vol() { var v = Math.max(0, Math.min(100, level)) / 100; return v * v; } // feels even across the slider
 
   var audio = document.getElementById("bg-audio");
   var canvas = document.getElementById("lightning-canvas");
@@ -41,7 +44,7 @@
   function play() {
     if (!songs.length || !audio) return;
     if (!order.length) { order = shuffled(); pos = 0; audio.src = current().src; }
-    audio.volume = VOLUME;
+    audio.volume = vol();
     ensureGraph();
     if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
     audio.play().catch(function () {});
@@ -59,6 +62,15 @@
     });
   }
   if (toggle) toggle.addEventListener("click", function () { if (playing) audio.pause(); else play(); });
+  var slider = document.querySelector(".dock .vol input");
+  if (slider) {
+    slider.value = level;
+    slider.addEventListener("input", function () {
+      level = Number(slider.value);
+      if (audio) audio.volume = vol();
+      try { localStorage.setItem("stripes_vol_" + data.user, String(level)); } catch (e) {}
+    });
+  }
 
   // ---------- beat lightning (same as the hub) ----------
   var audioCtx = null, analyser = null, freq = null, graphReady = false, rafId = 0;
@@ -166,23 +178,32 @@
     try { localStorage.setItem("stripes_sub_" + data.user, "1"); } catch (e) {}
     listenForPreview();
   } else if (overlay && data.enter === false) {
-    // No enter screen: show the page now, start the music on the first tap anywhere.
+    // No enter screen: play the intro now, start the music on the first tap anywhere.
     overlay.classList.add("hidden");
-    if (site) site.classList.add("active");
+    showPage();
     var started = false;
     document.addEventListener("pointerdown", function () { if (!started) { started = true; play(); } }, { once: true });
   } else if (overlay) {
     overlay.addEventListener("click", function () {
       overlay.classList.add("hidden");
-      if (site) site.classList.add("active");
+      showPage();
       play();
     });
+  }
+  // The intro (assets/app/hub-intro.js) shows the page its own way.
+  function showPage() {
+    if (window.StripesIntro) window.StripesIntro.play(data.intro);
+    else if (site) site.classList.add("active");
   }
 
   // ---------- live preview ----------
   // The editor posts the settings being changed; colours, glass, name, bio and effects update
   // instantly here. Bigger changes (links, background, songs) make the editor reload the frame.
   function listenForPreview() {
+    var SV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+    var PIN = SV + '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+    var BAG = SV + '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg>';
+    var CAL = SV + '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
     function rgb(h) { return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }); }
     function mix(a, b, w) { return a.map(function (v, i) { return Math.round(v * (1 - w) + b[i] * w); }); }
     function hex(c) { return "#" + c.map(function (v) { return v.toString(16).padStart(2, "0"); }).join(""); }
@@ -212,12 +233,31 @@
       if (typeof t.nameSize === "number") root.setProperty("--name-scale", (t.nameSize / 100).toFixed(2));
       if (typeof t.avatarSize === "number") root.setProperty("--av-scale", (t.avatarSize / 100).toFixed(2));
       var cls = document.body.className;
-      [["avatarShape", "av"], ["rowStyle", "rows"], ["socialStyle", "soc"], ["align", "align"]].forEach(function (p) {
+      [["avatarShape", "av"], ["rowStyle", "rows"], ["socialStyle", "soc"], ["align", "align"], ["layout", "layout"]].forEach(function (p) {
         if (t[p[0]]) cls = cls.replace(new RegExp("(^|\\s)" + p[1] + "-[a-z]+"), "$1" + p[1] + "-" + t[p[0]]);
       });
       if (typeof t.motion === "boolean") cls = cls.replace(/\s*no-motion/, "") + (t.motion ? "" : " no-motion");
       document.body.className = cls;
       if (t.effect) document.body.className = document.body.className.replace(/fx-\w+/, "fx-" + t.effect);
+      // Location, job and joined date under the bio.
+      var info = document.querySelector(".hub-info");
+      if (info && ("location" in t || "work" in t || "showJoined" in t)) {
+        var bits = [];
+        var icon = function (cls) { var old = info.querySelector("." + cls + " svg"); return old ? old.outerHTML : ""; };
+        var tpl = info._icons || (info._icons = { loc: icon("chip-loc"), work: icon("chip-work"), cal: icon("chip-joined") });
+        if (t.location) bits.push(["chip-loc", tpl.loc || PIN, t.location]);
+        if (t.work) bits.push(["chip-work", tpl.work || BAG, t.work]);
+        if (t.showJoined && info.dataset.joined) bits.push(["chip-joined", tpl.cal || CAL, info.dataset.joined]);
+        info.textContent = "";
+        bits.forEach(function (b) {
+          var s = document.createElement("span");
+          s.className = "hub-chip " + b[0];
+          s.innerHTML = b[1] + "<span></span>";
+          s.lastChild.textContent = b[2];
+          info.appendChild(s);
+        });
+        info.hidden = !bits.length;
+      }
       var title = document.querySelector(".hero-title");
       if (title && typeof u.display_name === "string") title.textContent = u.display_name || data.user;
       if (typeof u.bio === "string") {

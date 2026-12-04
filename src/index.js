@@ -28,6 +28,7 @@ const MEDIA_TYPES = {
   badge: /^image\/(png|jpeg|gif|webp)$/,
   font: /^font\/(woff2|woff|ttf|otf)$/,
   art: /^(image\/(png|jpeg|gif|webp)|video\/(mp4|webm))$/, // pictures for Premium custom code
+  banner: /^image\/(png|jpeg|gif|webp)$/,
 };
 const ART_MAX = 40;
 const FONT_EXT = { woff2: "font/woff2", woff: "font/woff", ttf: "font/ttf", otf: "font/otf" };
@@ -135,7 +136,7 @@ async function profile(req, env, viewer, name) {
   if (row.banned) return htmlResponse(P.messagePage({ user: viewer, title: "Page unavailable", text: "This page was removed for breaking the rules." }), 410);
 
   const theme = themeOf(row);
-  const { results: media } = await env.DB.prepare("SELECT id, kind, name, type FROM files WHERE user_id = ? AND kind IN ('bg','music','cursor','badge','font')").bind(row.id).all();
+  const { results: media } = await env.DB.prepare("SELECT id, kind, name, type FROM files WHERE user_id = ? AND kind IN ('bg','music','cursor','badge','font','banner')").bind(row.id).all();
   const byId = Object.fromEntries(media.map((f) => [f.id, f]));
   if (theme.background === "upload") {
     const f = byId[theme.bgFile];
@@ -144,6 +145,7 @@ async function profile(req, env, viewer, name) {
   }
   if (!byId[theme.cursorFile]) theme.cursorFile = null;
   if (!byId[theme.badgeFile]) theme.badgeFile = null;
+  if (!byId[theme.bannerFile]) theme.bannerFile = null;
   if (!byId[theme.fontFile]) theme.fontFile = null;
   if (theme.font === "custom" && !theme.fontFile) theme.font = DEFAULT_THEME.font;
   if (theme.background === "rain" && !row.is_admin) theme.background = "none";
@@ -193,7 +195,7 @@ async function saveCustom(env, user, body) {
     await env.DB.prepare("UPDATE users SET custom = NULL WHERE id = ?").bind(user.id).run();
     return json({ ok: true, cleared: true, removed: [], problems: [] });
   }
-  const { results } = await env.DB.prepare("SELECT id FROM files WHERE user_id = ? AND kind IN ('art','bg','avatar','badge','cursor')").bind(user.id).all();
+  const { results } = await env.DB.prepare("SELECT id FROM files WHERE user_id = ? AND kind IN ('art','bg','avatar','badge','cursor','banner')").bind(user.id).all();
   const owned = new Set(results.map((f) => f.id));
   const clean = await cleanHtml(html, owned);
   const style = checkCss(css, owned);
@@ -455,8 +457,8 @@ async function me(env, user) {
 
 async function saveProfile(env, user, body) {
   const premium = !!user.premium;
-  const { results } = await env.DB.prepare("SELECT id, kind FROM files WHERE user_id = ? AND kind IN ('bg','music','avatar','cursor','badge','font')").bind(user.id).all();
-  const owned = { bg: [], music: [], avatar: [], cursor: [], badge: [], font: [] };
+  const { results } = await env.DB.prepare("SELECT id, kind FROM files WHERE user_id = ? AND kind IN ('bg','music','avatar','cursor','badge','font','banner')").bind(user.id).all();
+  const owned = { bg: [], music: [], avatar: [], cursor: [], badge: [], font: [], banner: [] };
   for (const f of results) owned[f.kind].push(f.id);
 
   const { theme, locked } = cleanTheme(body.theme, premium, owned, !!user.is_admin);
@@ -510,7 +512,7 @@ function cleanName(raw) {
 
 async function startUpload(env, user, body) {
   const kind = body.kind || "file";
-  if (!["file", "avatar", "bg", "music", "cursor", "badge", "font", "art"].includes(kind)) return fail(400, "Unknown upload type.");
+  if (!["file", "avatar", "bg", "music", "cursor", "badge", "font", "art", "banner"].includes(kind)) return fail(400, "Unknown upload type.");
   if (!(await allow(env, `upload:${user.id}`, 120, 3600))) return fail(429, "Too many uploads. Try again in an hour.");
   const size = Math.floor(Number(body.size) || 0);
   let type = String(body.type || "application/octet-stream").split(";")[0].trim().toLowerCase() || "application/octet-stream";
@@ -531,6 +533,7 @@ async function startUpload(env, user, body) {
     if (n.n >= ART_MAX) return fail(413, `You can have up to ${ART_MAX} pictures for custom code. Delete one first.`);
   }
   if (kind === "avatar" && size > 15 * 1048576) return fail(413, "Avatars can be up to 15 MB.");
+  if (kind === "banner" && size > 15 * 1048576) return fail(413, "Banners can be up to 15 MB.");
   const used = await usage(env, user.id);
   if (used + size > lim.total) {
     const left = Math.max(0, lim.total - used);
@@ -587,6 +590,7 @@ async function finishUpload(env, user, up) {
     if (kind === "bg") Object.assign(theme, { background: "upload", bgFile: id });
     if (kind === "cursor") theme.cursorFile = id;
     if (kind === "badge") theme.badgeFile = id;
+    if (kind === "banner") theme.bannerFile = id;
     if (kind === "font") Object.assign(theme, { font: "custom", fontFile: id });
     if (kind === "music") theme.musicFiles = [...theme.musicFiles, id].slice(-(user.premium ? SONGS_PREMIUM : SONGS_FREE));
     if (kind !== "avatar") await env.DB.prepare("UPDATE users SET theme = ? WHERE id = ?").bind(JSON.stringify(theme), user.id).run();
@@ -603,6 +607,7 @@ async function deleteFile(env, file) {
     if (theme.bgFile === file.id) Object.assign(theme, { background: "none", bgFile: null });
     if (theme.cursorFile === file.id) theme.cursorFile = null;
     if (theme.badgeFile === file.id) theme.badgeFile = null;
+    if (theme.bannerFile === file.id) theme.bannerFile = null;
     if (theme.fontFile === file.id) Object.assign(theme, { fontFile: null, font: theme.font === "custom" ? "Comfortaa" : theme.font });
     theme.musicFiles = theme.musicFiles.filter((m) => m !== file.id);
     await env.DB.prepare("UPDATE users SET theme = ?, avatar = CASE WHEN avatar = ? THEN NULL ELSE avatar END WHERE id = ?")

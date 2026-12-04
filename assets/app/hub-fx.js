@@ -1,4 +1,4 @@
-// Premium page effects on profile pages: background particles, a cursor trail and a 3D tilt.
+// Premium page effects on profile pages: background particles, a cursor trail and 3D tilting buttons.
 // Settings come from the page data; the editor preview sends live changes by postMessage.
 (function () {
   "use strict";
@@ -173,17 +173,34 @@
     }
   }
 
-  // ---------- 3D tilt ----------
-  var page = document.querySelector("#site-content .page");
+  // ---------- 3D tilt (buttons) ----------
+  // Link rows and social buttons lean toward the mouse, with a soft shine where it points.
+  var TILT_SEL = "#menu-links .row, .hub-socials a, .sub-locker .btn";
+  var tilted = null;
+  function untilt(el) {
+    if (!el) return;
+    el.classList.remove("tilting");
+    el.style.removeProperty("--rx"); el.style.removeProperty("--ry");
+  }
   addEventListener("pointermove", function (e) {
-    if (!cfg.tilt || touch || reduced || !page) return;
-    var x = e.clientX / W - 0.5, y = e.clientY / H - 0.5;
-    page.style.transform = "perspective(1200px) rotateY(" + (x * 6).toFixed(2) + "deg) rotateX(" + (-y * 5).toFixed(2) + "deg)";
+    if (!cfg.tilt || touch || reduced) return;
+    var el = e.target.closest && e.target.closest(TILT_SEL);
+    if (el !== tilted) { untilt(tilted); tilted = el; }
+    if (!el) return;
+    var r = el.getBoundingClientRect();
+    var x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    // Wide rows tilt less sideways than small square buttons.
+    var maxY = r.width > 160 ? 7 : 16, maxX = r.width > 160 ? 9 : 16;
+    el.style.setProperty("--ry", ((x - 0.5) * maxY).toFixed(2) + "deg");
+    el.style.setProperty("--rx", ((0.5 - y) * maxX).toFixed(2) + "deg");
+    el.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
+    el.style.setProperty("--my", (y * 100).toFixed(1) + "%");
+    el.classList.add("tilting");
   }, { passive: true });
+  document.addEventListener("pointerleave", function () { untilt(tilted); tilted = null; });
   function applyTilt() {
-    if (!page) return;
-    page.classList.toggle("tilt", !!cfg.tilt);
-    if (!cfg.tilt) page.style.transform = "";
+    document.body.classList.toggle("tilt-btns", !!cfg.tilt);
+    if (!cfg.tilt) { untilt(tilted); tilted = null; }
   }
 
   // ---------- loop ----------
@@ -216,26 +233,28 @@
   // ---------- editor preview: click a part of the page to edit it ----------
   if (window.parent !== window && /[?&]preview=/.test(location.search)) {
     var JUMPS = [
-      [".avatar-wrap", "layout", "#set-avatar"],
-      [".hub-badges", "layout", "#set-badges"],
-      [".hero-title, .hub-handle", "style", "#set-text"],
-      [".hub-type", "style", "#set-type"],
-      [".hub-bio", "page", ""],
-      [".hub-socials, #menu-links, .search", "links", ""],
-      [".music-toggle, .dock", "media", ""],
+      [".avatar-wrap", "profile", "#set-avatar"],
+      [".hub-badges", "profile", "#set-badges"],
+      [".hub-banner", "profile", "#set-banner"],
+      [".hub-info", "profile", "#set-info"],
+      [".hero-title, .hub-handle", "appearance", "#set-text"],
+      [".hub-type", "profile", "#set-type"],
+      [".hub-bio", "profile", "#set-bio textarea"],
+      [".hub-socials, #menu-links, .search", "links", "#set-list"],
+      [".music-toggle, .dock", "music", "#set-songs"],
       [".custom-zone", "code", ""],
     ];
     var hint = document.createElement("style");
-    hint.textContent = ".avatar-wrap,.hub-badges,.hero-title,.hub-type,.hub-bio,.hub-socials,#menu-links .row{cursor:pointer}" +
-      ".avatar-wrap:hover,.hub-badges:hover,.hero-title:hover,.hub-type:hover,.hub-bio:hover,.hub-socials:hover,#menu-links .row:hover{outline:2px dashed color-mix(in srgb,var(--accent) 70%,transparent);outline-offset:4px;border-radius:12px}";
+    hint.textContent = ".avatar-wrap,.hub-badges,.hub-banner,.hub-info,.hero-title,.hub-type,.hub-bio,.hub-socials,#menu-links .row{cursor:pointer}" +
+      ".avatar-wrap:hover,.hub-badges:hover,.hub-banner:hover,.hub-info:hover,.hero-title:hover,.hub-type:hover,.hub-bio:hover,.hub-socials:hover,#menu-links .row:hover{outline:2px dashed color-mix(in srgb,var(--accent) 70%,transparent);outline-offset:4px;border-radius:12px}";
     document.head.appendChild(hint);
     document.addEventListener("click", function (e) {
       if (!e.target.closest) return;
       var hit = null;
       for (var i = 0; i < JUMPS.length && !hit; i++) if (e.target.closest(JUMPS[i][0])) hit = JUMPS[i];
       if (!hit && e.target.closest("#overlay-screen, .hub-made, .hub-edit, .hub-foot")) return;
-      if (!hit) hit = [null, "style", "#set-colours"]; // the background
-      if (hit[1] !== "media") { e.preventDefault(); e.stopPropagation(); }
+      if (!hit) hit = [null, "appearance", "#set-bg"]; // the background
+      if (hit[1] !== "music") { e.preventDefault(); e.stopPropagation(); }
       parent.postMessage({ type: "stripes-jump", tab: hit[1], focus: hit[2] }, location.origin);
     }, true);
   }
