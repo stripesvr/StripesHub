@@ -16,3 +16,4 @@ README.md
 CNAME
 seed-update.sql
 migrate-chunks.sql
+*.sql

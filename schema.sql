@@ -1,7 +1,7 @@
 -- stripes.lol platform database (Cloudflare D1)
 
 CREATE TABLE IF NOT EXISTS users (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,     -- the public UID
+  id INTEGER PRIMARY KEY AUTOINCREMENT,     -- the public UID (the owner, stripes, is 0)
   username TEXT NOT NULL UNIQUE,
   display_name TEXT NOT NULL DEFAULT '',
   pass_hash TEXT,                           -- NULL = reserved, not claimed yet

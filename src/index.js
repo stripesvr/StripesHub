@@ -14,6 +14,8 @@ import { checkoutReady, createCheckout, handleWebhook } from "./stripe.js";
 import * as P from "./pages.js";
 
 const NAME = /^[a-z0-9_]{1,20}$/;
+// The owner (stripes) is UID 0; everyone else counts up from 1 (migrate-uid0.sql).
+const OWNER_ID = 0;
 const RESERVED = new Set(
   ("api f m dashboard login signup logout leaderboard premium admin mods terms rules settings assets downloads old tools " +
     "src static www help support about root null undefined index home explore search upload files file user users u p me " +
@@ -132,7 +134,7 @@ function mediaUrl(id) {
 
 async function profile(req, env, viewer, name) {
   const row = await env.DB.prepare("SELECT * FROM users WHERE username = ?").bind(name).first();
-  if (!row || (!row.pass_hash && row.id !== 1)) return htmlResponse(P.messagePage({ user: viewer, status: "404", title: `stripes.lol/${name} is free`, text: `Nobody has this name yet. <a href="/signup?name=${encodeURIComponent(name)}">Claim it</a>` }), 404);
+  if (!row || (!row.pass_hash && row.id !== OWNER_ID)) return htmlResponse(P.messagePage({ user: viewer, status: "404", title: `stripes.lol/${name} is free`, text: `Nobody has this name yet. <a href="/signup?name=${encodeURIComponent(name)}">Claim it</a>` }), 404);
   if (row.banned) return htmlResponse(P.messagePage({ user: viewer, title: "Page unavailable", text: "This page was removed for breaking the rules." }), 410);
 
   const theme = themeOf(row);
@@ -491,7 +493,7 @@ async function changePassword(env, user, body) {
 async function deleteAccount(env, user, body) {
   const hash = await hashPassword(String(body.password || ""), user.pass_salt);
   if (!safeEqual(hash, user.pass_hash)) return fail(401, "Password is wrong.");
-  if (user.id === 1) return fail(400, "The owner account can't be deleted here.");
+  if (user.id === OWNER_ID) return fail(400, "The owner account can't be deleted here.");
   const { results } = await env.DB.prepare("SELECT * FROM files WHERE user_id = ?").bind(user.id).all();
   for (const f of results) await removeFile(env, f);
   await env.DB.batch([
