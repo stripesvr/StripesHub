@@ -13,10 +13,10 @@
   var TOUCH = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
   var TAP = TOUCH ? "Tap" : "Click", tapWord = TOUCH ? "tap" : "click";
   var FONTS = { Comfortaa: 0, Inter: 0, Quicksand: 0, Poppins: 0, Montserrat: 0, "Space Grotesk": 0, "JetBrains Mono": 1, Pacifico: 0, VT323: 1, "Press Start 2P": 1 };
-  var EFFECTS = [["none", "None", 0], ["glow", "Glow", 0], ["rainbow", "Rainbow", 0], ["shimmer", "Shimmer", 0], ["sparkle", "Sparkle", 0], ["gradient", "Gradient", 0], ["neon", "Neon", 1], ["glitch", "Glitch", 1], ["wave", "Wave", 1]];
+  var EFFECTS = [["none", "None", 0], ["glow", "Glow", 0], ["rainbow", "Rainbow", 0], ["shimmer", "Shimmer", 0], ["sparkle", "Sparkle", 0], ["gradient", "Gradient", 0], ["outline", "Outline", 0], ["ice", "Ice", 0], ["neon", "Neon", 1], ["glitch", "Glitch", 1], ["wave", "Wave", 1], ["fire", "Fire", 1], ["chrome", "Chrome", 1], ["holo", "Hologram", 1], ["rgb", "RGB split", 1]];
   var PREMIUM_PERKS = ["5 GB of storage instead of 1 GB", "A built-in video library you can search", "Your own HTML & CSS: design the page any way you like", "Every intro, including 3D and glitch", "All background effects and cursor trails", "Neon, glitch and wave name effects", "An animated badge and a gold name", "Link click stats and 30-day views", "25 links and 10 songs on shuffle", "Hide the stripes.lol tag"];
   // Premium options free users can try in their preview before buying. key -> list of premium values.
-  var TRY = { effect: ["neon", "glitch", "wave"], rowStyle: ["neon"], particles: ["rain", "fireflies", "matrix", "embers"], trail: ["comet", "bubbles", "pixels"], ring: ["spin", "pulse"], intro: ["cinematic", "glitch"] };
+  var TRY = { effect: ["neon", "glitch", "wave", "fire", "chrome", "holo", "rgb"], rowStyle: ["neon"], particles: ["rain", "fireflies", "matrix", "embers", "confetti", "bubbles", "aurora", "warp", "network", "fog", "glitter"], trail: ["comet", "bubbles", "pixels", "fire", "rainbow", "stardust", "confetti"], ring: ["spin", "pulse", "rainbow", "orbit", "heartbeat"], intro: ["cinematic", "glitch"] };
   var FREE_DEFAULT = { effect: "none", rowStyle: "glass", particles: "none", trail: "none", ring: "none", intro: "fade" };
   var tried = {}; // key -> the free value saved on the server while a premium one is being tried
   var BRANDS = [
@@ -109,9 +109,16 @@
     ["Intro title text", "intro", "#set-introopts input", "caption welcome words"],
     ["Intro speed", "intro", "#set-introopts", "slow fast"],
     ["Browser tab title", "intro", "#set-tab input", "tab name title animated typing scrolling"],
-    ["Background effect", "effects", "#set-particles", "particles snow rain stars fireflies matrix embers"],
-    ["Cursor trail", "effects", "#set-trail", "mouse sparkle comet bubbles pixels"],
-    ["Avatar ring", "effects", "#set-ring", "glow spin pulse"],
+    ["Background effect", "effects", "#set-particles", "particles snow rain stars fireflies matrix embers sakura hearts leaves confetti bubbles aurora warp network fog glitter"],
+    ["Cursor trail", "effects", "#set-trail", "mouse hearts ripple fire rainbow stardust confetti comet sparkle"],
+    ["Background only", "appearance", "#set-bgopts", "video only nothing else hide everything wallpaper"],
+    ["Background video sound", "appearance", "#set-bgopts", "audio unmute video sound"],
+    ["Background fit, blur and speed", "appearance", "#set-bgopts", "contain cover zoom blur slow motion speed vignette"],
+    ["Texture overlay", "appearance", "#set-bgopts", "grain scanlines dots grid film noise"],
+    ["Name weight and capitals", "appearance", "#set-text", "bold thin uppercase lowercase shadow"],
+    ["Page width", "appearance", "#set-layout", "wide narrow size"],
+    ["Link spacing", "appearance", "#set-rows", "gap space between centre text"],
+    ["Avatar ring", "effects", "#set-ring", "glow spin pulse dash rainbow orbit heartbeat"],
     ["3D tilt", "effects", "#set-more", "tilting buttons"],
     ["Glowing cursor", "effects", "#set-more", "mouse glow"],
     ["Custom cursor", "effects", "#set-cursor", "mouse pointer upload"],
@@ -135,7 +142,7 @@
     ["Setup walkthrough", "settings", "#set-setup", "onboarding start again help"],
   ];
   // Theme keys the preview updates by itself (no reload), and ones the preview can't show at all.
-  var LIVE = " accent text bg card blur dim radius nameSize avatarSize avatarShape rowStyle socialStyle align layout motion effect location work showJoined particles trail tilt ring accent2 ";
+  var LIVE = " accent text bg card blur dim radius nameSize avatarSize avatarShape rowStyle socialStyle align layout motion effect location work showJoined particles trail tilt ring accent2 bgBlur vignette width gap bgFit overlay nameWeight nameCase linkAlign textShadow bgOnly bgSpeed bgSound ";
   var QUIET = " enter enterText intro introText introSpeed tabTitle tabAnim volume lightning onboarded ";
   function structural(key) { return LIVE.indexOf(" " + key + " ") === -1 && QUIET.indexOf(" " + key + " ") === -1; }
 
@@ -1115,7 +1122,7 @@
     el.innerHTML =
       card("Layout",
         '<div class="lays">' + lay("open", "Open", "Everything floats on your background") + lay("card", "Card", "Everything sits in one glass card") + "</div>" +
-        '<div class="ed-field">Alignment' + '<div class="fld">' + seg("align", [["center", "Centred"], ["left", "Left"]]) + "</div></div>",
+        '<div class="ed-grid2"><div class="ed-field">Alignment' + '<div class="fld">' + seg("align", [["center", "Centred"], ["left", "Left"]]) + "</div></div>" + range2("width", "Page width", 70, 140, "%") + "</div>",
         "", "set-layout") +
       card("Colours", '<div class="ed-grid2 cols4">' + colorBtn("accent", "Accent") + colorBtn("text", "Text") + colorBtn("bg", "Background") + colorBtn("accent2", "Second colour") + "</div>",
         TAP + " a colour to change it.", "set-colours") +
@@ -1126,15 +1133,29 @@
         '<button type="button" class="vl-open" id="vl-open">' + I.play + '<span><b>Video library</b><small>' + (p ? "Search thousands of free background videos" : "Pick from thousands of videos with Premium") + "</small></span>" + (p ? I.chev : '<em class="dz-pro-tag">Pro</em>') + "</button>" + "</div>" +
         '<div class="ed-grid3 bg-sliders' + (t.background === "upload" && bg ? "" : " no-dim") + '">' + range2("dim", "Darken", 0, 90, "%") + range2("card", "Glass opacity", 0, 100, "%") + range2("blur", "Glass blur", 0, 40, "px") + "</div>",
         "", "set-bg") +
+      card("Background options",
+        '<div class="ed-toggles">' +
+        toggle("bgOnly", "Background only", "Hide everything else, so visitors just see your video or picture") +
+        toggle("bgSound", "Play the video's sound", "Starts when visitors click to enter. Uses the volume from Music.") +
+        "</div>" +
+        '<div class="ed-field">Fit<div class="fld">' + seg("bgFit", [["cover", "Fill the screen"], ["contain", "Show it all"]]) + "</div></div>" +
+        '<div class="ed-grid3">' + range2("bgBlur", "Blur", 0, 20, "px") + range2("bgSpeed", "Video speed", 25, 200, "%") + range2("vignette", "Dark edges", 0, 100, "%") + "</div>" +
+        '<div class="ed-field">Texture on top<div class="fld">' + seg("overlay", [["none", "None"], ["grain", "Film grain"], ["scanlines", "Scanlines"], ["dots", "Dots"], ["grid", "Grid"]]) + "</div></div>",
+        "", "set-bgopts") +
       card("Text",
         '<div class="ed-grid2"><div class="ed-field">Font' + dd("font", fontOpts, '<label class="dd-upload">' + I.upload + "<span>" + (font ? "Replace your font" : "Upload your own font") + '</span><small>.woff2 .woff .ttf .otf</small><input type="file" id="font-file" accept=".woff2,.woff,.ttf,.otf" hidden></label>') + "</div>" +
         '<div class="ed-field">Name effect' + dd("effect", EFFECTS.map(function (fx) { return [fx[0], fx[1], false, "", fx[2] && !p]; })) + "</div></div>" +
-        '<div class="ed-grid2">' + range2("nameSize", "Name size", 70, 160, "%") + "<div></div></div>",
+        '<div class="ed-grid2">' + range2("nameSize", "Name size", 70, 160, "%") +
+        '<div class="ed-field">Name weight<div class="fld">' + seg("nameWeight", [["light", "Thin"], ["normal", "Regular"], ["bold", "Bold"], ["black", "Heavy"]]) + "</div></div></div>" +
+        '<div class="ed-grid2"><div class="ed-field">Capitals<div class="fld">' + seg("nameCase", [["normal", "As typed"], ["upper", "ABC"], ["lower", "abc"]]) + "</div></div><div></div></div>" +
+        '<div class="ed-toggles">' + toggle("textShadow", "Text shadow", "Easier to read over busy backgrounds") + "</div>",
         "", "set-text") +
       card("Links & buttons",
         '<div class="ed-field">Link button style<div class="fld">' + seg("rowStyle", [["glass", "Glass"], ["solid", "Solid"], ["outline", "Outline"], ["minimal", "Minimal"], ["neon", "Neon"]]) + "</div></div>" +
         '<div class="ed-grid2">' + range2("radius", "Corner roundness", 0, 28, "px") +
-        '<div class="ed-field">Social icons<div class="fld">' + seg("socialStyle", [["accent", "Accent"], ["brand", "Brand"], ["mono", "Plain"]]) + "</div></div></div>",
+        '<div class="ed-field">Social icons<div class="fld">' + seg("socialStyle", [["accent", "Accent"], ["brand", "Brand"], ["mono", "Plain"]]) + "</div></div></div>" +
+        '<div class="ed-grid2">' + range2("gap", "Space between links", 50, 250, "%") +
+        '<div class="ed-field">Link text<div class="fld">' + seg("linkAlign", [["left", "Left"], ["center", "Centred"]]) + "</div></div></div>",
         "", "set-rows") +
       card("Show on page",
         '<div class="ed-toggles">' +
@@ -1362,11 +1383,11 @@
       }).join("") + "</div>";
     }
     el.innerHTML =
-      (p ? "" : '<section class="ed-card fx-hero"><div>' + I.spark + "<h2>Make your page impossible to ignore</h2><p>Snow, stars, sparkle trail, glow ring and tilt are free. Ones marked <b>Try</b> are Premium: " + tapWord + " to see them in your preview, keep them all for <b class=\"nb\">$5 once</b>.</p></div>" +
+      (p ? "" : '<section class="ed-card fx-hero"><div>' + I.spark + "<h2>Make your page impossible to ignore</h2><p>Lots of effects are free. Ones marked <b>Try</b> are Premium: " + tapWord + " to see them in your preview, keep them all for <b class=\"nb\">$5 once</b>.</p></div>" +
         '<a class="ed-btn primary" href="#premium" data-page="premium">' + I.gem + "Get Premium</a></section>") +
-      card("Background effect", tiles("particles", [["none", "None"], ["snow", "Snow"], ["rain", "Rain"], ["stars", "Stars"], ["fireflies", "Fireflies"], ["matrix", "Matrix"], ["embers", "Embers"]]), "Moves behind your page, in your accent colour.", "set-particles") +
-      card("Cursor trail", tiles("trail", [["none", "None"], ["sparkle", "Sparkle"], ["comet", "Comet"], ["bubbles", "Bubbles"], ["pixels", "Pixels"]]), "Follows the mouse on computers.", "set-trail") +
-      card("Avatar ring", tiles("ring", [["none", "None"], ["glow", "Glow"], ["spin", "Spin"], ["pulse", "Pulse"]]), "Spin uses your second colour.", "set-ring") +
+      card("Background effect", tiles("particles", [["none", "None"], ["snow", "Snow"], ["stars", "Stars"], ["sakura", "Sakura"], ["hearts", "Hearts"], ["leaves", "Leaves"], ["rain", "Rain"], ["fireflies", "Fireflies"], ["matrix", "Matrix"], ["embers", "Embers"], ["confetti", "Confetti"], ["bubbles", "Bubbles"], ["aurora", "Aurora"], ["warp", "Warp speed"], ["network", "Network"], ["fog", "Fog"], ["glitter", "Glitter"]]), "Moves behind your page, in your accent colour.", "set-particles") +
+      card("Cursor trail", tiles("trail", [["none", "None"], ["sparkle", "Sparkle"], ["hearts", "Hearts"], ["ripple", "Ripples"], ["comet", "Comet"], ["rainbow", "Rainbow"], ["fire", "Fire"], ["stardust", "Stardust"], ["confetti", "Confetti"], ["bubbles", "Bubbles"], ["pixels", "Pixels"]]), "Follows the mouse on computers.", "set-trail") +
+      card("Avatar ring", tiles("ring", [["none", "None"], ["glow", "Glow"], ["dash", "Dashed"], ["spin", "Spin"], ["pulse", "Pulse"], ["rainbow", "Rainbow"], ["orbit", "Orbit"], ["heartbeat", "Heartbeat"]]), "Spin and orbit use your second colour.", "set-ring") +
       card("More",
         '<div class="ed-toggles">' + toggle("tilt", "3D tilt", "Links and buttons lean toward the mouse") + toggle("glow", "Glowing cursor", "A soft glow follows the mouse") + "</div>",
         "", "set-more") +

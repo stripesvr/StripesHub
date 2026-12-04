@@ -80,6 +80,7 @@
     slider.addEventListener("input", function () {
       level = Number(slider.value);
       if (audio) audio.volume = vol();
+      if (bgVid && !bgVid.muted) bgVid.volume = vol();
       try { localStorage.setItem("stripes_vol_" + data.user, String(level)); } catch (e) {}
     });
   }
@@ -182,6 +183,16 @@
 
   // ---------- click to enter ----------
   var overlay = document.getElementById("overlay-screen");
+  // Background video: its speed, and its own sound once the visitor has clicked (browsers block sound before that).
+  var bgVid = document.querySelector("video.bg-video");
+  function bgRate(pct) { if (bgVid && pct) { try { bgVid.playbackRate = Math.max(0.25, Math.min(2, pct / 100)); } catch (e) {} } }
+  if (bgVid) { bgRate(data.bgSpeed); bgVid.addEventListener("loadedmetadata", function () { bgRate(data.bgSpeed); }); }
+  function bgSound() {
+    if (!bgVid || !data.bgSound || data.preview) return;
+    bgVid.muted = false;
+    bgVid.volume = vol();
+    bgVid.play().catch(function () { bgVid.muted = true; bgVid.play().catch(function () {}); });
+  }
   var site = document.getElementById("site-content");
   if (data.preview) {
     // Live preview in the editor: show the page straight away, no music, no view counted.
@@ -194,7 +205,7 @@
     overlay.classList.add("hidden");
     showPage();
     var started = false;
-    document.addEventListener("pointerdown", function () { if (!started) { started = true; play(); } }, { once: true });
+    document.addEventListener("pointerdown", function () { if (!started) { started = true; play(); bgSound(); } }, { once: true });
   } else if (overlay) {
     var cta = document.getElementById("enter-status");
     // On a touch screen the standard wording says "tap".
@@ -208,6 +219,7 @@
       if (site && document.activeElement === overlay) { site.tabIndex = -1; site.style.outline = "none"; site.focus({ preventScroll: true }); }
       showPage();
       play();
+      bgSound();
     };
     overlay.addEventListener("click", enterPage);
     // Keyboard: Enter or Space opens the page too.
@@ -223,6 +235,7 @@
   }
   // The intro (assets/app/hub-intro.js) shows the page its own way.
   function showPage() {
+    if (data.bgOnly) { if (site) site.classList.add("active"); return; } // nothing to show but the background
     if (window.StripesIntro) window.StripesIntro.play(data.intro);
     else if (site) site.classList.add("active");
   }
@@ -263,11 +276,18 @@
       if (typeof t.radius === "number") root.setProperty("--row-radius", t.radius + "px");
       if (typeof t.nameSize === "number") root.setProperty("--name-scale", (t.nameSize / 100).toFixed(2));
       if (typeof t.avatarSize === "number") root.setProperty("--av-scale", (t.avatarSize / 100).toFixed(2));
+      if (typeof t.bgBlur === "number") root.setProperty("--bg-blur", t.bgBlur + "px");
+      if (typeof t.vignette === "number") root.setProperty("--vignette", (t.vignette / 100).toFixed(2));
+      if (typeof t.width === "number") root.setProperty("--page-w", (t.width / 100).toFixed(2));
+      if (typeof t.gap === "number") root.setProperty("--gap", (t.gap / 100).toFixed(2));
+      if (typeof t.bgSpeed === "number") bgRate(t.bgSpeed);
       var cls = document.body.className;
-      [["avatarShape", "av"], ["rowStyle", "rows"], ["socialStyle", "soc"], ["align", "align"], ["layout", "layout"]].forEach(function (p) {
+      [["avatarShape", "av"], ["rowStyle", "rows"], ["socialStyle", "soc"], ["align", "align"], ["layout", "layout"], ["bgFit", "fit"], ["overlay", "ov"], ["nameWeight", "nw"], ["nameCase", "nc"], ["linkAlign", "la"]].forEach(function (p) {
         if (t[p[0]]) cls = cls.replace(new RegExp("(^|\\s)" + p[1] + "-[a-z]+"), "$1" + p[1] + "-" + t[p[0]]);
       });
       if (typeof t.motion === "boolean") cls = cls.replace(/\s*no-motion/, "") + (t.motion ? "" : " no-motion");
+      if (typeof t.textShadow === "boolean") cls = cls.replace(/\s*tshadow/, "") + (t.textShadow ? " tshadow" : "");
+      if (typeof t.bgOnly === "boolean") cls = cls.replace(/\s*bg-only/, "") + (t.bgOnly ? " bg-only" : "");
       document.body.className = cls;
       if (t.effect) document.body.className = document.body.className.replace(/fx-\w+/, "fx-" + t.effect);
       // Location, job and joined date under the bio.

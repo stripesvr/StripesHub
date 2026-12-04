@@ -2,7 +2,7 @@ import { esc, fmtSize, fmtNum } from "./util.js";
 import { FONTS, ICONS, BACKGROUNDS } from "./theme.js";
 
 // Bump when app CSS/JS changes so browsers fetch the new files.
-const V = "20261213g";
+const V = "20261214d";
 
 const FONT_CSS = "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap";
 
@@ -135,7 +135,7 @@ function claimForm() {
 </form>`;
 }
 
-const FREE_PERKS = ["1 GB of file storage", "Up to 12 links", "Image or video background", "3 songs on your page", "7 fonts and 5 name effects", "Real view stats"];
+const FREE_PERKS = ["1 GB of file storage", "Up to 12 links", "Image or video background", "3 songs on your page", "7 fonts and 7 name effects", "Real view stats"];
 const PREMIUM_PERKS = ["5 GB of file storage", "A built-in video library to search", "Your own HTML & CSS", "Every effect, intro and cursor trail", "25 links, 10 songs and click stats", "A gold name and Premium badge"];
 const COMPARE = [
   ["Custom HTML & CSS", "", "yes"],
@@ -145,10 +145,10 @@ const COMPARE = [
   ["Links", "12", "25"],
   ["Songs on your page", "3", "10, shuffled"],
   ["Fonts", "7 + your own", "10 + your own"],
-  ["Name effects", "5", "8"],
-  ["Background effects", "2", "6"],
-  ["Cursor trails", "1", "4"],
-  ["Avatar rings", "1", "3"],
+  ["Name effects", "7", "14"],
+  ["Background effects", "5", "16"],
+  ["Cursor trails", "3", "10"],
+  ["Avatar rings", "2", "7"],
   ["3D tilt", "yes", "yes"],
   ["Typewriter lines", "2", "4"],
   ["Custom badge, enter text & tab title", "yes", "yes"],
@@ -494,7 +494,7 @@ export function profilePage({ viewer, profile, theme, links, files, songs, ticke
   if (theme.background === "upload" && theme.bgFile) {
     const url = esc(mediaUrl(theme.bgFile));
     background = theme.bgIsVideo
-      ? `<video class="bg-video" autoplay muted loop playsinline src="${url}" aria-hidden="true"></video>`
+      ? `<video class="bg-video" autoplay muted loop playsinline src="${url}" aria-hidden="true"${theme.bgSpeed !== 100 ? ` data-speed="${theme.bgSpeed}"` : ""}></video>`
       : `<img class="bg-video" src="${url}" alt="" aria-hidden="true">`;
   } else if (theme.background !== "rain") {
     background = `<div class="bg-video" aria-hidden="true"></div>`;
@@ -554,6 +554,9 @@ export function profilePage({ viewer, profile, theme, links, files, songs, ticke
     intro: { style: theme.intro, text: theme.introText, speed: theme.introSpeed },
     tabAnim: theme.tabAnim,
     volume: theme.volume,
+    bgSound: theme.bgSound && !!theme.bgIsVideo,
+    bgSpeed: theme.bgSpeed,
+    bgOnly: theme.bgOnly,
   };
   const customFont = theme.font === "custom" && theme.fontFile;
   const fontHref = customFont ? "" : `https://fonts.googleapis.com/css2?family=${encodeURIComponent(theme.font)}:wght@400;500;600;700&display=swap`;
@@ -590,14 +593,15 @@ ${fontHref ? `<link rel="preconnect" href="https://fonts.googleapis.com"><link r
 <link rel="stylesheet" href="/assets/app/hub.css?v=${V}">
 ${turnstileKey ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>' : ""}
 <style>
-:root{${themeVars(theme)};--dim:${(theme.dim / 100).toFixed(2)};--card:${(theme.card / 100).toFixed(2)};--blur:${theme.blur}px;--font-sans:"${customFont ? "PageFont" : theme.font}",ui-sans-serif,system-ui,sans-serif;--row-radius:${theme.radius}px;--name-scale:${(theme.nameSize / 100).toFixed(2)};--av-scale:${(theme.avatarSize / 100).toFixed(2)};--accent2:${theme.accent2};}
+:root{${themeVars(theme)};--dim:${(theme.dim / 100).toFixed(2)};--card:${(theme.card / 100).toFixed(2)};--blur:${theme.blur}px;--font-sans:"${customFont ? "PageFont" : theme.font}",ui-sans-serif,system-ui,sans-serif;--row-radius:${theme.radius}px;--name-scale:${(theme.nameSize / 100).toFixed(2)};--av-scale:${(theme.avatarSize / 100).toFixed(2)};--accent2:${theme.accent2};--bg-blur:${theme.bgBlur}px;--vignette:${(theme.vignette / 100).toFixed(2)};--page-w:${(theme.width / 100).toFixed(2)};--gap:${(theme.gap / 100).toFixed(2)};}
 ${cursorCss}
 ${fontFace}
 </style>
 ${custom ? customHead(custom) : ""}
 </head>
-<body class="intro hub${preview ? " preview" : ""} bg-${theme.background} fx-${theme.effect} av-${theme.avatarShape} rows-${theme.rowStyle} soc-${theme.socialStyle} align-${theme.align} ring-${theme.ring} layout-${theme.layout} intro-is-${theme.intro}${theme.bannerFile ? " has-banner" : ""}${theme.motion ? "" : " no-motion"}${theme.glow && !theme.cursorFile ? "" : " no-glow"}${custom ? " has-custom custom-" + custom.mode : ""}">
+<body class="intro hub${preview ? " preview" : ""} bg-${theme.background} fx-${theme.effect} av-${theme.avatarShape} rows-${theme.rowStyle} soc-${theme.socialStyle} align-${theme.align} ring-${theme.ring} layout-${theme.layout} intro-is-${theme.intro} fit-${theme.bgFit} ov-${theme.overlay} nw-${theme.nameWeight} nc-${theme.nameCase} la-${theme.linkAlign}${theme.textShadow ? " tshadow" : ""}${theme.bgOnly ? " bg-only" : ""}${theme.bannerFile ? " has-banner" : ""}${theme.motion ? "" : " no-motion"}${theme.glow && !theme.cursorFile ? "" : " no-glow"}${custom ? " has-custom custom-" + custom.mode : ""}">
 ${background}
+<div class="hub-overlay" aria-hidden="true"></div>
 <canvas id="lightning-canvas" aria-hidden="true"></canvas>
 <audio id="bg-audio" preload="none"></audio>
 ${songs.length ? `<div class="dock"><button class="music-toggle" type="button" aria-pressed="false"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="music-label">Music off</span></button><label class="vol" title="Volume">${ICON_SVG.vol}<input type="range" min="0" max="100" value="${theme.volume}" aria-label="Volume"></label></div>` : ""}

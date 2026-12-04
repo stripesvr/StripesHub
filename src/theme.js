@@ -21,17 +21,18 @@ export const FONTS = {
   "Press Start 2P": true,
 };
 
-export const EFFECTS = { none: false, glow: false, rainbow: false, shimmer: false, sparkle: false, neon: true, glitch: true, gradient: false, wave: true };
+export const EFFECTS = { none: false, glow: false, rainbow: false, shimmer: false, sparkle: false, neon: true, glitch: true, gradient: false, wave: true,
+  outline: false, ice: false, fire: true, chrome: true, holo: true, rgb: true };
 
 // Premium page effects. The first value of each list is the free default.
 export const PREMIUM_FX = {
-  particles: ["none", "snow", "rain", "stars", "fireflies", "matrix", "embers"],
-  trail: ["none", "sparkle", "comet", "bubbles", "pixels"],
-  ring: ["none", "glow", "spin", "pulse"],
+  particles: ["none", "snow", "rain", "stars", "fireflies", "matrix", "embers", "sakura", "hearts", "leaves", "confetti", "bubbles", "aurora", "warp", "network", "fog", "glitter"],
+  trail: ["none", "sparkle", "comet", "bubbles", "pixels", "hearts", "ripple", "fire", "rainbow", "stardust", "confetti"],
+  ring: ["none", "glow", "spin", "pulse", "dash", "rainbow", "orbit", "heartbeat"],
 };
 export const PREMIUM_ROWS = ["neon"];
 // Effect values free users can use too.
-export const FREE_FX = { particles: ["none", "snow", "stars"], trail: ["none", "sparkle"], ring: ["none", "glow"] };
+export const FREE_FX = { particles: ["none", "snow", "stars", "sakura", "hearts", "leaves"], trail: ["none", "sparkle", "hearts", "ripple"], ring: ["none", "glow", "dash"] };
 export const TYPEWRITER_FREE = 2;
 export const TYPEWRITER_PREMIUM = 4;
 
@@ -152,6 +153,20 @@ export const DEFAULT_THEME = {
   introSpeed: "normal",
   volume: 50, // starting music volume, %
   onboarded: false, // finished or skipped the setup steps in the dashboard
+  // More look options (free)
+  bgOnly: false, // just the background, nothing else on screen
+  bgSound: false, // play the background video's own sound after "click to enter"
+  bgFit: "cover",
+  bgBlur: 0, // px
+  bgSpeed: 100, // video playback speed, %
+  vignette: 0, // %
+  overlay: "none",
+  nameWeight: "bold",
+  nameCase: "normal",
+  textShadow: false,
+  width: 100, // page width, %
+  gap: 100, // space between links, %
+  linkAlign: "left",
   sub: DEFAULT_SUB,
 };
 
@@ -163,6 +178,11 @@ export const CHOICES = {
   layout: ["open", "card"],
   introSpeed: ["slow", "normal", "fast"],
   tabAnim: ["none", "type", "scroll"],
+  bgFit: ["cover", "contain"],
+  overlay: ["none", "grain", "scanlines", "dots", "grid"],
+  nameWeight: ["light", "normal", "bold", "black"],
+  nameCase: ["normal", "upper", "lower"],
+  linkAlign: ["left", "center"],
 };
 
 const COLOR = /^#[0-9a-f]{6}$/i;
@@ -272,6 +292,12 @@ export function cleanTheme(input, premium, owned, isOwner = false) {
   t.avatarSize = clampInt(src.avatarSize, 60, 160, t.avatarSize);
   t.nameSize = clampInt(src.nameSize, 70, 160, t.nameSize);
   t.radius = clampInt(src.radius, 0, 28, t.radius);
+  for (const key of ["bgOnly", "bgSound", "textShadow"]) t[key] = src[key] === true;
+  t.bgBlur = clampInt(src.bgBlur, 0, 20, t.bgBlur);
+  t.bgSpeed = clampInt(src.bgSpeed, 25, 200, t.bgSpeed);
+  t.vignette = clampInt(src.vignette, 0, 100, t.vignette);
+  t.width = clampInt(src.width, 70, 140, t.width);
+  t.gap = clampInt(src.gap, 50, 250, t.gap);
 
   if (src.hideTag) {
     if (!premium) locked.push("hideTag");
