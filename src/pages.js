@@ -2,7 +2,7 @@ import { esc, fmtSize, fmtNum } from "./util.js";
 import { FONTS, ICONS, BACKGROUNDS } from "./theme.js";
 
 // Bump when app CSS/JS changes so browsers fetch the new files.
-const V = "20261206c";
+const V = "20261207a";
 
 const FONT_CSS = "https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap";
 

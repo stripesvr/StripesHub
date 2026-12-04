@@ -647,6 +647,24 @@ async function admin(env, user, method, path, url, body) {
     if (body.resetViews) await env.DB.prepare("UPDATE users SET views = 0, views_month = 0 WHERE id = ?").bind(id).run();
     return json({ ok: true });
   }
+  if (method === "GET" && path === "/api/admin/purchases") {
+    // Every Premium purchase the Stripe webhook recorded, newest first, plus people who got
+    // Premium from an admin instead of paying. Amounts are in cents, before Stripe's fees.
+    const d = new Date();
+    const monthStart = Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 1000);
+    const [list, totals, granted] = await env.DB.batch([
+      env.DB.prepare(
+        "SELECT p.session_id, p.user_id, p.amount, p.created_at, u.username, u.display_name, u.premium, u.banned FROM payments p LEFT JOIN users u ON u.id = p.user_id ORDER BY p.created_at DESC LIMIT 500"
+      ),
+      env.DB.prepare(
+        "SELECT COUNT(*) AS count, COALESCE(SUM(amount), 0) AS total, COALESCE(SUM(CASE WHEN created_at >= ?1 THEN amount ELSE 0 END), 0) AS month, COALESCE(SUM(CASE WHEN created_at >= ?1 THEN 1 ELSE 0 END), 0) AS monthCount FROM payments"
+      ).bind(monthStart),
+      env.DB.prepare(
+        "SELECT id, username, display_name, premium_at FROM users WHERE premium = 1 AND is_admin = 0 AND id NOT IN (SELECT user_id FROM payments) ORDER BY premium_at DESC LIMIT 200"
+      ),
+    ]);
+    return json({ purchases: list.results, totals: totals.results[0], granted: granted.results });
+  }
   if (method === "GET" && path === "/api/admin/reports") {
     const { results } = await env.DB.prepare("SELECT * FROM reports WHERE resolved = 0 ORDER BY id DESC LIMIT 200").all();
     return json(results);
