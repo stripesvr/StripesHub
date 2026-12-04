@@ -110,3 +110,21 @@ export async function leaderboard(env, range, limit = 50) {
   ).bind(limit).all();
   return results;
 }
+
+// Link clicks on premium pages, for the owner's stats. One count per network per link per day.
+export async function countClick(req, env, body) {
+  const name = String(body?.u || "").toLowerCase().slice(0, 32);
+  const url = String(body?.url || "").slice(0, 300);
+  if (!name || !url) return { ok: false };
+  const profile = await env.DB.prepare("SELECT id, premium FROM users WHERE username = ? AND banned = 0").bind(name).first();
+  if (!profile || !profile.premium) return { ok: false };
+  const { net } = visitorParts(req);
+  const key = "click:" + (await sha256(`${net}|${profile.id}|${url}`)).slice(0, 24);
+  if (!(await allow(env, key, 1, 86400))) return { ok: true };
+  if (!(await allow(env, `clicks:${net}`, 300, 86400))) return { ok: true };
+  await env.DB.prepare(
+    `INSERT INTO link_clicks (profile_id, url, day, n) VALUES (?, ?, ?, 1)
+     ON CONFLICT(profile_id, url, day) DO UPDATE SET n = n + 1`
+  ).bind(profile.id, url, day()).run();
+  return { ok: true };
+}

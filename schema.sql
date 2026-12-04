@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS users (
   theme TEXT NOT NULL DEFAULT '{}',         -- JSON, validated on save
   views INTEGER NOT NULL DEFAULT 0,
   views_month INTEGER NOT NULL DEFAULT 0,
-  month TEXT NOT NULL DEFAULT ''
+  month TEXT NOT NULL DEFAULT '',
+  custom TEXT                               -- Premium custom code, JSON {html, css, mode}, already cleaned
 );
 CREATE INDEX IF NOT EXISTS users_views ON users (views DESC);
 CREATE INDEX IF NOT EXISTS users_month ON users (month, views_month DESC);
@@ -87,4 +88,11 @@ CREATE TABLE IF NOT EXISTS uploads (
   chunks INTEGER NOT NULL,
   next INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS link_clicks (
+  profile_id INTEGER NOT NULL,
+  url TEXT NOT NULL,
+  day TEXT NOT NULL,
+  n INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (profile_id, url, day)
 );

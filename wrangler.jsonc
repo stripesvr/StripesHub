@@ -15,6 +15,8 @@
   "kv_namespaces": [
     { "binding": "FILES_KV", "id": "4eb23acfc77341a3bc1ce4f103e8429f" }
   ],
+  // Workers AI: Llama Guard checks Premium custom code for hate, sexual content and threats.
+  "ai": { "binding": "AI" },
   "vars": {
     "TURNSTILE_SITEKEY": ""
   },

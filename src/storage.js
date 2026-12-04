@@ -18,7 +18,7 @@ export function limits(env, premium) {
     total: STORAGE_PER_ACCOUNT,
     perFile: STORAGE_PER_ACCOUNT,
     chunk: CHUNK,
-    links: premium ? 20 : 6,
+    links: premium ? 25 : 12,
   };
 }
 
@@ -43,6 +43,31 @@ export async function remove(env, key) {
 function chunkKeys(file) {
   if (!file.chunks) return [`f/${file.id}`];
   return Array.from({ length: file.chunks }, (_, n) => `f/${file.id}/${n}`);
+}
+
+// Bytes start..end (inclusive) of a file, for HTTP Range requests. Videos need these: browsers
+// jump to the end of an MP4 for its index and seek around while looping, and without ranges a
+// 100 MB background has to download completely before it shows. Returns at most one stored
+// chunk, so the reply may be shorter than asked; browsers then ask for the rest.
+export async function readRange(env, file, start, end) {
+  const keys = chunkKeys(file);
+  const per = file.chunks ? CHUNK : file.size;
+  const n = Math.min(keys.length - 1, Math.floor(start / per));
+  const chunkStart = n * per;
+  const chunkEnd = Math.min(file.size, chunkStart + per) - 1;
+  end = Math.min(end, chunkEnd);
+  const from = start - chunkStart, len = end - start + 1;
+  let buf;
+  if (usingR2(env)) {
+    const obj = await env.FILES.get(keys[n], { range: { offset: from, length: len } });
+    if (!obj) return null;
+    buf = await obj.arrayBuffer();
+  } else {
+    const whole = await env.FILES_KV.get(keys[n], { type: "arrayBuffer", cacheTtl: 3600 });
+    if (!whole) return null;
+    buf = whole.slice(from, from + len);
+  }
+  return { body: buf, start, end };
 }
 
 // One stream of the whole file, read chunk by chunk so memory stays small.

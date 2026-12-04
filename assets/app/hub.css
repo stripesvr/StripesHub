@@ -343,3 +343,47 @@ body.hub:not(.bg-rain) .bg-video {
 .hub.align-left .hero-title.uid::after { left: 0; transform: translate(0, 6px) scale(0.96); }
 .hub.align-left .hero-title.uid:hover::after, .hub.align-left .hero-title.uid.copied::after { transform: none; }
 .hub .hub-badge img { width: 15px; height: 15px; flex: none; border-radius: 4px; object-fit: contain; }
+
+/* ===== Premium effects ===== */
+/* Name effects */
+.fx-neon .hero-title { color: var(--text); text-shadow: 0 0 2px rgba(var(--acc-rgb), 0.9), 0 0 12px var(--accent), 0 0 26px var(--accent), 0 0 48px rgba(var(--acc-rgb), 0.7); animation: fx-flicker 4s linear infinite; }
+@keyframes fx-flicker { 0%, 18%, 22%, 62%, 64%, 100% { opacity: 1; } 20%, 63% { opacity: 0.55; } }
+.fx-glitch .hero-title { animation: fx-glitch 2.6s steps(1) infinite; }
+@keyframes fx-glitch {
+  0%, 86%, 100% { text-shadow: 0 0 0 transparent; transform: none; }
+  88% { text-shadow: -3px 0 #ff2d55, 3px 0 #22d3ee; transform: translateX(1px) skewX(-6deg); }
+  90% { text-shadow: 3px 0 #ff2d55, -3px 0 #22d3ee; transform: translateX(-2px); }
+  92% { text-shadow: -2px 1px #ff2d55, 2px -1px #22d3ee; transform: skewX(4deg); }
+  94% { text-shadow: 0 0 0 transparent; transform: none; }
+}
+.fx-gradient .hero-title, .fx-wave .hero-title { background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent)); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: hub-slide 5s linear infinite; }
+.fx-wave .hero-title { animation: hub-slide 3s linear infinite, fx-float 3s ease-in-out infinite; filter: drop-shadow(0 6px 18px rgba(var(--acc-rgb), 0.35)); }
+@keyframes fx-float { 50% { transform: translateY(-5px) rotate(-1deg); } }
+
+/* Avatar rings */
+.hub.ring-glow .avatar { box-shadow: 0 0 0 3px var(--accent), 0 0 28px 6px rgba(var(--acc-rgb), 0.55), 0 0 70px rgba(var(--acc-rgb), 0.35); border-color: transparent; }
+.hub.ring-spin .avatar-wrap::before { content: ""; position: absolute; inset: -6px; z-index: -1; border-radius: inherit; background: conic-gradient(from var(--ring-a, 0deg), var(--accent), var(--accent2), transparent 60%, var(--accent)); animation: fx-spin 2.4s linear infinite; filter: drop-shadow(0 0 12px rgba(var(--acc-rgb), 0.6)); }
+.hub.ring-spin .avatar-wrap { border-radius: 50%; isolation: isolate; }
+.hub.ring-spin.av-rounded .avatar-wrap { border-radius: 30%; }
+.hub.ring-spin.av-square .avatar-wrap { border-radius: 14px; }
+.hub.ring-spin .avatar { border-color: var(--bg); border-width: 3px; }
+@property --ring-a { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+@keyframes fx-spin { to { --ring-a: 360deg; } }
+.hub.ring-pulse .avatar-wrap::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--accent); animation: fx-pulse 2s ease-out infinite; pointer-events: none; }
+.hub.ring-pulse .avatar-wrap { border-radius: 50%; }
+.hub.ring-pulse.av-rounded .avatar-wrap { border-radius: 28%; }
+.hub.ring-pulse.av-square .avatar-wrap { border-radius: 10px; }
+@keyframes fx-pulse { 0% { transform: scale(1); opacity: 0.9; } 100% { transform: scale(1.45); opacity: 0; } }
+
+/* Neon link rows */
+.hub.rows-neon .row { background: rgba(var(--bg-rgb), 0.55); border: 1px solid transparent; background-clip: padding-box; box-shadow: 0 0 0 1px rgba(var(--acc-rgb), 0.55), 0 0 18px -4px rgba(var(--acc-rgb), 0.6), inset 0 0 18px -10px rgba(var(--acc-rgb), 0.8); }
+.hub.rows-neon .row:hover { box-shadow: 0 0 0 1px var(--accent), 0 0 30px -2px rgba(var(--acc-rgb), 0.8), inset 0 0 22px -8px rgba(var(--acc-rgb), 0.9); transform: translateY(-2px); }
+.hub.rows-neon .row-title { text-shadow: 0 0 8px rgba(var(--acc-rgb), 0.35); }
+
+/* Particle and trail layers, tilt */
+.fx-layer { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+.fx-trail { z-index: 60; }
+.hub .page.tilt { transform-style: preserve-3d; transition: transform 0.25s ease-out; will-change: transform; }
+@media (prefers-reduced-motion: reduce) {
+  .fx-neon .hero-title, .fx-glitch .hero-title, .fx-wave .hero-title, .hub.ring-spin .avatar-wrap::before, .hub.ring-pulse .avatar-wrap::after { animation: none; }
+}

@@ -1,24 +1,37 @@
 // What a page can look like, and which parts need premium. Everything a user sends is
 // checked here, so the page renderer can trust what it gets.
 //
-// Like guns.lol, uploading your own background, song, avatar and cursor is free.
-// Premium adds more songs, fonts, name effects, typewriter lines, a custom enter screen,
-// a custom badge, stronger blur, more links and more storage.
+// Most customisation is free: uploads, 7 fonts, 7 name effects, snow/stars particles, a sparkle
+// trail, a glow ring, tilt, typewriter lines, a custom enter screen, a badge and a tab title.
+// Premium adds custom HTML/CSS, the rest of the effects and fonts, more songs and links, a badge
+// icon, neon rows, hiding the tag, click stats and the Premium badge.
 
 export const FONTS = {
   Comfortaa: false, // false = free, true = premium
   Inter: false,
-  Quicksand: true,
-  Poppins: true,
-  Montserrat: true,
-  "Space Grotesk": true,
+  Quicksand: false,
+  Poppins: false,
+  Montserrat: false,
+  "Space Grotesk": false,
   "JetBrains Mono": true,
-  Pacifico: true,
+  Pacifico: false,
   VT323: true,
   "Press Start 2P": true,
 };
 
-export const EFFECTS = { none: false, glow: false, rainbow: true, shimmer: true, sparkle: true };
+export const EFFECTS = { none: false, glow: false, rainbow: false, shimmer: false, sparkle: false, neon: true, glitch: true, gradient: false, wave: true };
+
+// Premium page effects. The first value of each list is the free default.
+export const PREMIUM_FX = {
+  particles: ["none", "snow", "rain", "stars", "fireflies", "matrix", "embers"],
+  trail: ["none", "sparkle", "comet", "bubbles", "pixels"],
+  ring: ["none", "glow", "spin", "pulse"],
+};
+export const PREMIUM_ROWS = ["neon"];
+// Effect values free users can use too.
+export const FREE_FX = { particles: ["none", "snow", "stars"], trail: ["none", "sparkle"], ring: ["none", "glow"] };
+export const TYPEWRITER_FREE = 2;
+export const TYPEWRITER_PREMIUM = 4;
 
 export const BACKGROUNDS = {
   none: { video: null },
@@ -65,7 +78,7 @@ export const ICONS = {
   email: { label: "Email" },
 };
 
-export const SONGS_FREE = 1;
+export const SONGS_FREE = 3;
 export const SONGS_PREMIUM = 10;
 
 export const DEFAULT_SUB = {
@@ -114,13 +127,20 @@ export const DEFAULT_THEME = {
   socialStyle: "accent",
   enter: true, // "click to enter" screen
   motion: true, // entrance animations
+  // Premium effects
+  particles: "none",
+  trail: "none",
+  ring: "none",
+  tilt: false,
+  accent2: "#f59e0b", // second colour for gradient names and spinning rings
+  tabTitle: "",
   sub: DEFAULT_SUB,
 };
 
 export const CHOICES = {
   avatarShape: ["circle", "rounded", "square", "hidden"],
   align: ["center", "left"],
-  rowStyle: ["glass", "solid", "outline", "minimal"],
+  rowStyle: ["glass", "solid", "outline", "minimal", "neon"],
   socialStyle: ["accent", "brand", "mono"],
 };
 
@@ -158,10 +178,6 @@ export function cleanTheme(input, premium, owned, isOwner = false) {
   for (const key of ["accent", "text", "bg"]) if (COLOR.test(src[key] || "")) t[key] = src[key].toLowerCase();
   t.card = clampInt(src.card, 0, 100, t.card);
   t.blur = clampInt(src.blur, 0, 40, t.blur);
-  if (!premium && t.blur > 20) {
-    t.blur = 20;
-    locked.push("blur");
-  }
   if (src.font === "custom" && owned.font.includes(src.fontFile)) {
     t.font = "custom";
     t.fontFile = src.fontFile;
@@ -197,22 +213,28 @@ export function cleanTheme(input, premium, owned, isOwner = false) {
   t.showUid = src.showUid !== false;
 
   const enter = text(src.enterText, 40);
-  if (enter && enter !== DEFAULT_THEME.enterText) {
-    if (!premium) locked.push("enterText");
-    else t.enterText = enter;
-  }
-  const lines = Array.isArray(src.typewriter) ? src.typewriter.map((l) => text(l, 60)).filter(Boolean).slice(0, 4) : [];
-  if (lines.length) {
-    if (!premium) locked.push("typewriter");
-    else t.typewriter = lines;
-  }
+  if (enter) t.enterText = enter;
+  const lines = Array.isArray(src.typewriter) ? src.typewriter.map((l) => text(l, 60)).filter(Boolean) : [];
+  const maxLines = premium ? TYPEWRITER_PREMIUM : TYPEWRITER_FREE;
+  if (lines.length > maxLines) locked.push("typewriter");
+  t.typewriter = lines.slice(0, maxLines);
   const badge = text(src.badge, 16);
-  if (badge) {
-    if (!premium) locked.push("badge");
-    else t.badge = badge;
-  }
+  if (badge) t.badge = badge;
 
   for (const key of Object.keys(CHOICES)) if (CHOICES[key].includes(src[key])) t[key] = src[key];
+  if (PREMIUM_ROWS.includes(t.rowStyle) && !premium) {
+    t.rowStyle = DEFAULT_THEME.rowStyle;
+    locked.push("rowStyle");
+  }
+  for (const [key, list] of Object.entries(PREMIUM_FX)) {
+    if (!list.includes(src[key]) || src[key] === list[0]) continue;
+    if (!premium && !FREE_FX[key].includes(src[key])) locked.push(key);
+    else t[key] = src[key];
+  }
+  if (src.tilt === true) t.tilt = true;
+  if (COLOR.test(src.accent2 || "")) t.accent2 = src.accent2.toLowerCase();
+  const tab = text(src.tabTitle, 60);
+  if (tab) t.tabTitle = tab;
   t.showLink = src.showLink === true;
   for (const key of ["showViews", "badgeOwner", "badgePremium", "enter", "motion"]) t[key] = src[key] !== false;
   t.avatarSize = clampInt(src.avatarSize, 60, 160, t.avatarSize);

@@ -5,8 +5,10 @@
 import { json, fail, htmlResponse, randomId, now, clientIp, networkOf, allow, sameOrigin, parseJson, safeEqual, sha256 } from "./util.js";
 import { hashPassword, newSalt, createSession, sessionCookie, currentUser, endSession } from "./auth.js";
 import { cleanTheme, cleanLinks, mergeOwnerTheme, DEFAULT_THEME, DEFAULT_SUB, SONGS_FREE, SONGS_PREMIUM } from "./theme.js";
-import { viewTicket, countView, leaderboard } from "./views.js";
-import { limits, put, get, remove, usingR2, readFile, removeFile, removeChunks, CHUNK } from "./storage.js";
+import { viewTicket, countView, leaderboard, countClick } from "./views.js";
+import { cleanHtml, checkCss, cssText, MAX_HTML, MAX_CSS } from "./sanitize.js";
+import { checkContent } from "./moderation.js";
+import { limits, put, get, remove, usingR2, readFile, readRange, removeFile, removeChunks, CHUNK } from "./storage.js";
 import { challenge, checkSignup } from "./antispam.js";
 import { checkoutReady, createCheckout, handleWebhook } from "./stripe.js";
 import * as P from "./pages.js";
@@ -20,12 +22,14 @@ const RESERVED = new Set(
 );
 const MEDIA_TYPES = {
   avatar: /^image\/(png|jpeg|gif|webp)$/,
-  bg: /^(image\/(png|jpeg|gif|webp)|video\/(mp4|webm))$/,
+  bg: /^(image\/(png|jpeg|gif|webp)|video\/(mp4|webm|quicktime))$/,
   music: /^audio\/(mpeg|mp4|x-m4a|aac|ogg|wav|webm)$/,
   cursor: /^image\/(png|gif|webp)$/,
   badge: /^image\/(png|jpeg|gif|webp)$/,
   font: /^font\/(woff2|woff|ttf|otf)$/,
+  art: /^(image\/(png|jpeg|gif|webp)|video\/(mp4|webm))$/, // pictures for Premium custom code
 };
+const ART_MAX = 40;
 const FONT_EXT = { woff2: "font/woff2", woff: "font/woff", ttf: "font/ttf", otf: "font/otf" };
 
 // Stored theme merged over the defaults (older rows may miss newer fields).
@@ -46,6 +50,7 @@ export default {
     await env.DB.batch([
       env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(t),
       env.DB.prepare("DELETE FROM counters WHERE window < ?").bind(t - 3 * 86400),
+      env.DB.prepare("DELETE FROM link_clicks WHERE day < ?").bind(new Date((t - 40 * 86400) * 1000).toISOString().slice(0, 10)),
       env.DB.prepare("DELETE FROM view_log WHERE day < ?").bind(new Date((t - 40 * 86400) * 1000).toISOString().slice(0, 10)), // keeps the 14-day chart
     ]);
   },
@@ -98,7 +103,7 @@ async function route(req, env, ctx) {
 
   let m;
   if ((m = path.match(/^\/f\/([A-Za-z0-9]{6,16})(\/dl)?$/))) return filePage(req, env, ctx, user, m[1], !!m[2]);
-  if ((m = path.match(/^\/m\/([A-Za-z0-9]{6,16})$/))) return mediaFile(env, ctx, m[1]);
+  if ((m = path.match(/^\/m\/([A-Za-z0-9]{6,16})$/))) return mediaFile(req, env, ctx, m[1]);
 
   // Static files from the repo (mod hub, downloads, music, images, app scripts).
   const asset = await env.ASSETS.fetch(req);
@@ -150,8 +155,59 @@ async function profile(req, env, viewer, name) {
   ).bind(row.id).all();
   // ?preview=1 is the owner's live preview inside the editor: no enter screen, no view counted.
   const preview = new URL(req.url).searchParams.has("preview") && viewer?.id === row.id;
+  // Premium custom code is shown only while the page still has Premium.
+  const custom = row.premium ? parseJson(row.custom, null) : null;
   const ticket = preview ? "" : await viewTicket(req, env, row.id);
-  return htmlResponse(P.profilePage({ viewer, profile: row, theme, links, files, songs, ticket, preview, turnstileKey: env.TURNSTILE_SITEKEY, mediaUrl }));
+  return htmlResponse(P.profilePage({ viewer, profile: row, theme, links, files, songs, ticket, preview, custom, turnstileKey: env.TURNSTILE_SITEKEY, mediaUrl }), 200, { "content-security-policy": PROFILE_CSP });
+}
+
+// Profile pages may carry Premium custom HTML/CSS, so the browser is told to run only our own
+// scripts, load pictures only from here (no IP-logger images), send forms nowhere and stay out of
+// other sites' frames.
+const PROFILE_CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com", // Turnstile, Cloudflare Web Analytics
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob: https://cdn.jsdelivr.net",
+  "media-src 'self' blob:",
+  "connect-src 'self' https://challenges.cloudflare.com https://cloudflareinsights.com",
+  "frame-src https://challenges.cloudflare.com",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
+// ---------- Premium custom code ----------
+
+async function saveCustom(env, user, body) {
+  if (!user.premium) return fail(403, "Custom HTML and CSS are a Premium feature.");
+  const html = String(body.html ?? "");
+  const css = String(body.css ?? "");
+  const mode = body.mode === "replace" ? "replace" : "block";
+  if (html.length > MAX_HTML) return fail(413, `HTML can be up to ${MAX_HTML.toLocaleString()} characters.`);
+  if (css.length > MAX_CSS) return fail(413, `CSS can be up to ${MAX_CSS.toLocaleString()} characters.`);
+  if (!(await allow(env, `custom:${user.id}`, 30, 3600))) return fail(429, "That's a lot of saves. Try again in a bit.");
+  if (!html.trim() && !css.trim()) {
+    await env.DB.prepare("UPDATE users SET custom = NULL WHERE id = ?").bind(user.id).run();
+    return json({ ok: true, cleared: true, removed: [], problems: [] });
+  }
+  const { results } = await env.DB.prepare("SELECT id FROM files WHERE user_id = ? AND kind IN ('art','bg','avatar','badge','cursor')").bind(user.id).all();
+  const owned = new Set(results.map((f) => f.id));
+  const clean = await cleanHtml(html, owned);
+  const style = checkCss(css, owned);
+  const problems = [...style.problems];
+  if (clean.styleProblem) problems.push("A style=\"…\" attribute: " + clean.styleProblem);
+  // Everything a visitor could read: page text, alt/title text, CSS content:"…", and class names
+  // (which can carry words onto the page through CSS).
+  const classes = [...clean.html.matchAll(/class="([^"]*)"/g)].map((m) => m[1].replace(/[-_]+/g, " ")).join(" ");
+  const mod = await checkContent(env, { text: [clean.text, cssText(style.css), classes].join(" \n "), links: clean.links });
+  problems.push(...mod.problems);
+  if (problems.length) return json({ ok: false, problems: [...new Set(problems)], removed: clean.removed, aiChecked: mod.aiChecked }, 422);
+  const saved = { html: clean.html, css: style.css, mode, at: now() };
+  await env.DB.prepare("UPDATE users SET custom = ? WHERE id = ?").bind(JSON.stringify(saved), user.id).run();
+  return json({ ok: true, removed: clean.removed, html: clean.html, css: style.css, aiChecked: mod.aiChecked });
 }
 
 // ---------- files ----------
@@ -186,20 +242,33 @@ async function filePage(req, env, ctx, user, id, download) {
   });
 }
 
-async function mediaFile(env, ctx, id) {
+async function mediaFile(req, env, ctx, id) {
   const file = await env.DB.prepare("SELECT f.*, u.banned FROM files f JOIN users u ON u.id = f.user_id WHERE f.id = ? AND f.kind != 'file'").bind(id).first();
   if (!file || file.banned || !MEDIA_TYPES[file.kind]?.test(file.type)) return new Response("Not found", { status: 404 });
+  const headers = {
+    "content-type": file.type,
+    "accept-ranges": "bytes",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": "default-src 'none'; sandbox",
+    "cache-control": "public, max-age=86400",
+  };
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") || "");
+  if (range && (range[1] || range[2])) {
+    let start, end;
+    if (range[1]) { start = Number(range[1]); end = range[2] ? Number(range[2]) : file.size - 1; }
+    else { start = Math.max(0, file.size - Number(range[2])); end = file.size - 1; } // last N bytes
+    if (start >= file.size || end < start) return new Response(null, { status: 416, headers: { ...headers, "content-range": `bytes */${file.size}` } });
+    const part = await readRange(env, file, start, Math.min(end, file.size - 1));
+    if (!part) return new Response("Not found", { status: 404 });
+    return new Response(part.body, {
+      status: 206,
+      headers: { ...headers, "content-range": `bytes ${part.start}-${part.end}/${file.size}`, "content-length": String(part.end - part.start + 1) },
+    });
+  }
+  if (req.method === "HEAD") return new Response(null, { headers: { ...headers, "content-length": String(file.size) } });
   const body = await readFile(env, ctx, file);
   if (!body) return new Response("Not found", { status: 404 });
-  return new Response(body, {
-    headers: {
-      "content-type": file.type,
-      "content-length": String(file.size),
-      "x-content-type-options": "nosniff",
-      "content-security-policy": "default-src 'none'; sandbox",
-      "cache-control": "public, max-age=86400",
-    },
-  });
+  return new Response(body, { headers: { ...headers, "content-length": String(file.size) } });
 }
 
 // ---------- API ----------
@@ -225,6 +294,8 @@ async function api(req, env, url, path, method) {
     case "POST /api/logout":
       await endSession(req, env);
       return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0) });
+    case "POST /api/click":
+      return json(await countClick(req, env, body));
     case "POST /api/view":
       return json(await countView(req, env, user, body));
     case "GET /api/leaderboard":
@@ -246,6 +317,8 @@ async function api(req, env, url, path, method) {
       return deleteAccount(env, user, body);
     case "POST /api/upload/start":
       return startUpload(env, user, body);
+    case "POST /api/custom":
+      return saveCustom(env, user, body);
     case "POST /api/premium/checkout": {
       if (user.premium) return fail(400, "You already have premium.");
       if (!checkoutReady(env)) return fail(503, "Checkout isn't switched on yet.");
@@ -344,12 +417,18 @@ async function me(env, user) {
   const { results: files } = await env.DB.prepare(
     "SELECT id, kind, name, type, size, created_at, downloads, public FROM files WHERE user_id = ? ORDER BY created_at DESC"
   ).bind(user.id).all();
-  const since = new Date(Date.now() - 13 * 86400000).toISOString().slice(0, 10);
+  const span = user.premium ? 30 : 14;
+  const since = new Date(Date.now() - (span - 1) * 86400000).toISOString().slice(0, 10);
   const { results: daily } = await env.DB.prepare("SELECT day, COUNT(*) AS n FROM view_log WHERE profile_id = ? AND day >= ? GROUP BY day").bind(user.id, since).all();
+  const { results: clicks } = user.premium
+    ? await env.DB.prepare("SELECT url, SUM(n) AS n FROM link_clicks WHERE profile_id = ? AND day >= ? GROUP BY url ORDER BY n DESC LIMIT 25").bind(user.id, since).all()
+    : { results: [] };
   const rank = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE banned = 0 AND views > ?").bind(user.views).first();
   const total = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
   return json({
     daily,
+    span,
+    clicks,
     rank: rank.n + 1,
     totalUsers: total.n,
     user: {
@@ -364,6 +443,7 @@ async function me(env, user) {
       created_at: user.created_at,
     },
     theme: themeOf(user),
+    custom: parseJson(user.custom, null),
     links: parseJson(user.links, []),
     files,
     used: await usage(env, user.id),
@@ -430,7 +510,7 @@ function cleanName(raw) {
 
 async function startUpload(env, user, body) {
   const kind = body.kind || "file";
-  if (!["file", "avatar", "bg", "music", "cursor", "badge", "font"].includes(kind)) return fail(400, "Unknown upload type.");
+  if (!["file", "avatar", "bg", "music", "cursor", "badge", "font", "art"].includes(kind)) return fail(400, "Unknown upload type.");
   if (!(await allow(env, `upload:${user.id}`, 120, 3600))) return fail(429, "Too many uploads. Try again in an hour.");
   const size = Math.floor(Number(body.size) || 0);
   let type = String(body.type || "application/octet-stream").split(";")[0].trim().toLowerCase() || "application/octet-stream";
@@ -444,6 +524,12 @@ async function startUpload(env, user, body) {
   if (kind === "badge" && size > 1024 * 1024) return fail(413, "Badge icons can be up to 1 MB.");
   if (kind === "font" && size > 5 * 1048576) return fail(413, "Fonts can be up to 5 MB.");
   if (kind === "badge" && !user.premium) return fail(403, "Custom badges are a Premium feature.");
+  if (kind === "art") {
+    if (!user.premium) return fail(403, "Pictures for custom code are a Premium feature.");
+    if (size > 25 * 1048576) return fail(413, "Pictures and clips for custom code can be up to 25 MB.");
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM files WHERE user_id = ? AND kind = 'art'").bind(user.id).first();
+    if (n.n >= ART_MAX) return fail(413, `You can have up to ${ART_MAX} pictures for custom code. Delete one first.`);
+  }
   if (kind === "avatar" && size > 15 * 1048576) return fail(413, "Avatars can be up to 15 MB.");
   const used = await usage(env, user.id);
   if (used + size > lim.total) {
@@ -452,7 +538,8 @@ async function startUpload(env, user, body) {
   }
   if (kind === "music") {
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM files WHERE user_id = ? AND kind = 'music'").bind(user.id).first();
-    if (user.premium && n.n >= SONGS_PREMIUM) return fail(413, `You can have up to ${SONGS_PREMIUM} songs. Delete one first.`);
+    const max = user.premium ? SONGS_PREMIUM : SONGS_FREE;
+    if (n.n >= max) return fail(413, `You can have up to ${max} songs${user.premium ? "" : " (10 with Premium)"}. Delete one first.`);
   }
   const pending = await env.DB.prepare("SELECT COUNT(*) AS n FROM uploads WHERE user_id = ?").bind(user.id).first();
   if (pending.n >= 6) return fail(429, "Finish your other uploads first.");
@@ -487,7 +574,7 @@ async function finishUpload(env, user, up) {
   // Media replaces the previous one of the same kind (premium keeps up to 10 songs), so
   // storage doesn't fill with old pictures.
   if (kind !== "file") {
-    const keepOld = kind === "music" && user.premium;
+    const keepOld = kind === "music" || kind === "art";
     if (!keepOld) {
       const { results } = await env.DB.prepare("SELECT * FROM files WHERE user_id = ? AND kind = ? AND id != ?").bind(user.id, kind, id).all();
       for (const f of results) {
@@ -501,7 +588,7 @@ async function finishUpload(env, user, up) {
     if (kind === "cursor") theme.cursorFile = id;
     if (kind === "badge") theme.badgeFile = id;
     if (kind === "font") Object.assign(theme, { font: "custom", fontFile: id });
-    if (kind === "music") theme.musicFiles = keepOld ? [...theme.musicFiles, id].slice(0, SONGS_PREMIUM) : [id];
+    if (kind === "music") theme.musicFiles = [...theme.musicFiles, id].slice(-(user.premium ? SONGS_PREMIUM : SONGS_FREE));
     if (kind !== "avatar") await env.DB.prepare("UPDATE users SET theme = ? WHERE id = ?").bind(JSON.stringify(theme), user.id).run();
   }
   return json({ ok: true, id, url: kind === "file" ? `/f/${id}` : `/m/${id}` });

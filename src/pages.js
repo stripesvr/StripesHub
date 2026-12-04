@@ -2,7 +2,7 @@ import { esc, fmtSize, fmtNum } from "./util.js";
 import { FONTS, ICONS, BACKGROUNDS } from "./theme.js";
 
 // Bump when app CSS/JS changes so browsers fetch the new files.
-const V = "20261203d";
+const V = "20261203g";
 
 const FONT_CSS = "https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap";
 
@@ -123,8 +123,28 @@ function claimForm() {
 </form>`;
 }
 
-const FREE_PERKS = ["1 GB storage, no file-size limit", "Your own background, song & cursor", "Layouts, colours, badges", "Sub gate on downloads", "Real view stats", "Up to 6 links"];
-const PREMIUM_PERKS = ["Premium badge", "Up to 10 songs on shuffle", "8 extra fonts", "Typewriter lines", "Rainbow, shimmer & sparkle names", "Custom enter text & badge", "Hide the stripes.lol tag", "20 links"];
+const FREE_PERKS = ["1 GB storage, no file-size limit", "Your own background (image or video), up to 3 songs & a cursor", "7 fonts + your own, 7 name effects", "Snow & stars, sparkle trail, glow ring, 3D tilt", "Typewriter lines, custom badge, enter text & tab title", "Sub gate on downloads", "Real view stats", "Up to 12 links"];
+const PREMIUM_PERKS = ["Your own HTML & CSS: design the page any way you like", "Animated Premium badge", "All 6 background effects (rain, matrix, embers…)", "All 4 cursor trails", "Spin & pulse avatar rings", "Neon, glitch & wave name effects", "Neon link rows", "Link click stats + 30-day views", "Gold name on the leaderboard", "Up to 10 songs on shuffle", "Pixel and code fonts", "4 typewriter lines", "Badge with your own icon", "Hide the stripes.lol tag", "25 links"];
+const COMPARE = [
+  ["Custom HTML & CSS", "", "yes"],
+  ["Storage", "1 GB", "1 GB"],
+  ["Links", "12", "25"],
+  ["Songs on your page", "3", "10, shuffled"],
+  ["Fonts", "7 + your own", "10 + your own"],
+  ["Name effects", "7", "9"],
+  ["Background effects", "2", "6"],
+  ["Cursor trails", "1", "4"],
+  ["Avatar rings", "1", "3"],
+  ["3D tilt", "yes", "yes"],
+  ["Typewriter lines", "2", "4"],
+  ["Custom badge, enter text & tab title", "yes", "yes"],
+  ["Badge icon", "", "yes"],
+  ["Neon link rows", "", "yes"],
+  ["Views chart", "14 days", "30 days"],
+  ["Link click stats", "", "yes"],
+  ["Hide the stripes.lol tag", "", "yes"],
+  ["Premium badge & gold leaderboard name", "", "yes"],
+];
 
 function plans(user, { ready, purchaseId } = {}) {
   const li = (t) => `<li>${ICON_SVG.check}${t}</li>`;
@@ -276,12 +296,52 @@ export function landingPage({ user, stats, top = [] }) {
 // ---------- pricing ----------
 
 export function pricingPage({ user, ready, paid }) {
-  const body = `<main class="wrap">
+  const cell = (v) => (v === "yes" ? `<span class="cmp-yes">${ICON_SVG.check}</span>` : v ? esc(v) : '<span class="cmp-no">–</span>');
+  const body = `<main class="wrap pr">
   <section class="hero">
+    <p class="pr-kicker reveal">${ICON_SVG.gem} One payment. Every extra. Forever.</p>
     <h1 class="reveal">Go <span class="glow-text">Premium</span></h1>
-    <p class="reveal">Pay $5 once and keep every extra forever.</p>
+    <p class="reveal">$5 once, no subscription. Unlock 15 extras that make your page stand out from everyone else's.</p>
     ${paid && !user?.premium ? '<p class="pill-ok">Payment received. Premium switches on within a minute; refresh this page.</p>' : ""}
     ${plans(user, { ready, purchaseId: "buy" })}
+  </section>
+
+  <section class="pr-demo reveal" aria-label="What Premium looks like">
+    <div class="pr-demo-copy">
+      <h2>This is what $5 gets you.</h2>
+      <p>Snow falling behind your page, a spinning ring on your picture, a neon name, glowing rows. Try every effect in your editor before you pay.</p>
+      <ul>
+        <li>${ICON_SVG.check}Effects use your own colours</li>
+        <li>${ICON_SVG.check}Works on phones and computers</li>
+        <li>${ICON_SVG.check}Turn any of it off whenever you like</li>
+      </ul>
+    </div>
+    <div class="pr-phone" aria-hidden="true">
+      <div class="pr-snow"></div>
+      <div class="pr-ring"><span>N</span></div>
+      <p class="pr-name">nova</p>
+      <span class="pr-badge">${ICON_SVG.gem}Premium</span>
+      <p class="pr-type">shipping quest mods<i></i></p>
+      <div class="pr-row">Menu v2.4 <small>apk · 48 MB</small></div>
+      <div class="pr-row">Discord <small>join the server</small></div>
+      <div class="pr-row">Source <small>github</small></div>
+    </div>
+  </section>
+
+  <section class="pr-compare reveal">
+    <h2>Free vs Premium</h2>
+    <div class="cmp" role="table">
+      <div class="cmp-row cmp-head" role="row"><span role="columnheader"></span><span role="columnheader">Free</span><span role="columnheader">${ICON_SVG.gem} Premium</span></div>
+      ${COMPARE.map((r) => `<div class="cmp-row" role="row"><span role="rowheader">${esc(r[0])}</span><span role="cell">${cell(r[1])}</span><span role="cell">${cell(r[2])}</span></div>`).join("")}
+    </div>
+  </section>
+
+  <section class="pr-faq reveal">
+    <h2>Questions</h2>
+    <details><summary>Is it really only $5?</summary><p>Yes. You pay once and keep Premium for as long as stripes.lol exists. There's no subscription and nothing renews.</p></details>
+    <details><summary>Can I try the effects first?</summary><p>Yes. Open the Effects tab in your editor and click anything. You'll see it in your preview. It only goes live on your page once you have Premium.</p></details>
+    <details><summary>How fast does it switch on?</summary><p>Straight after paying. If your page doesn't show it, refresh after a minute.</p></details>
+    <details><summary>How do I pay?</summary><p>Checkout is run by Stripe, so you can use a card, Apple Pay or Google Pay. stripes.lol never sees your card details.</p></details>
   </section>
 </main>`;
   return shell({ title: "Pricing · stripes.lol", body, user, scripts: [`/assets/app/premium.js?v=${V}`] });
@@ -341,7 +401,7 @@ export function adminPage({ user }) {
 export function leaderboardPage({ user, rows, range }) {
   const list = rows
     .map(
-      (u, i) => `<a class="trow reveal${i < 3 ? " r" + (i + 1) : ""}" style="--d:${Math.min(i, 12) * 40}ms" href="/${esc(u.username)}">
+      (u, i) => `<a class="trow reveal${i < 3 ? " r" + (i + 1) : ""}${u.premium ? " prem" : ""}" style="--d:${Math.min(i, 12) * 40}ms" href="/${esc(u.username)}">
       <span class="rank">${i + 1}</span>
       <span class="who">${avatarTag(u, "av")}<span><b class="uid-tip" data-uid="UID ${u.id}">${esc(u.display_name || u.username)}</b>${u.premium ? `<span class="badge" title="Premium">${ICON_SVG.gem}</span>` : ""}<span>@${esc(u.username)}</span></span></span>
       <span class="score" data-count="${u.score}">${fmtNum(u.score)}</span></a>`
@@ -420,7 +480,28 @@ function themeVars(t) {
   ].join(";");
 }
 
-export function profilePage({ viewer, profile, theme, links, files, songs, ticket, preview = false, turnstileKey, mediaUrl }) {
+// ---------- Premium custom code ----------
+// The HTML was cleaned and checked when it was saved (src/sanitize.js, src/moderation.js).
+// It sits in a <template>, so stray closing tags can't break out into the rest of the page;
+// custom.js copies it into place. The safety layer's !important rules beat anything the owner's
+// CSS says, so the page can't be hidden from visitors and the report button always shows.
+function customHead(c) {
+  return `<style id="custom-css">${c.css}</style>
+<style>@layer safety{
+html,body{display:block!important;visibility:visible!important;opacity:1!important;content-visibility:visible!important;filter:none!important;clip-path:none!important;mask:none!important;-webkit-mask:none!important;transform:none!important;zoom:1!important;}
+#sl-safe{all:initial!important;display:block!important;position:fixed!important;inset:auto 14px 14px auto!important;margin:0!important;padding:0!important;border:0!important;background:none!important;overflow:visible!important;opacity:1!important;visibility:visible!important;transform:none!important;filter:none!important;clip-path:none!important;pointer-events:auto!important;width:auto!important;height:auto!important;z-index:2147483647!important;}
+.custom-zone{position:relative!important;}
+}
+.custom-zone{margin:18px 0;}
+.custom-replace .hero,.custom-replace .section{display:none;}
+</style>`;
+}
+function customBody(c) {
+  return `<section class="custom-zone" aria-label="Custom content"></section>
+<template id="custom-html">${String(c.html).replace(/<\/template/gi, "&lt;/template")}</template>`;
+}
+
+export function profilePage({ viewer, profile, theme, links, files, songs, ticket, preview = false, custom = null, turnstileKey, mediaUrl }) {
   const name = profile.display_name || profile.username;
   const avatar = avatarUrl(profile.avatar);
   const rgb = hexToRgb(theme.accent);
@@ -484,6 +565,8 @@ export function profilePage({ viewer, profile, theme, links, files, songs, ticke
     sub: theme.sub.enabled,
     enter: theme.enter,
     preview,
+    fx: { particles: theme.particles, trail: theme.trail, tilt: theme.tilt },
+    track: !!profile.premium && !preview,
   };
   const customFont = theme.font === "custom" && theme.fontFile;
   const fontHref = customFont ? "" : `https://fonts.googleapis.com/css2?family=${encodeURIComponent(theme.font)}:wght@400;500;600;700&display=swap`;
@@ -498,7 +581,7 @@ export function profilePage({ viewer, profile, theme, links, files, songs, ticke
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="${theme.bg}">
-<title>${esc(name)} · stripes.lol/${esc(profile.username)}</title>
+<title>${theme.tabTitle ? esc(theme.tabTitle) : `${esc(name)} · stripes.lol/${esc(profile.username)}`}</title>
 <meta name="description" content="${esc(desc)}">
 <meta property="og:title" content="${esc(name)} · stripes.lol/${esc(profile.username)}">
 <meta property="og:description" content="${esc(desc)}">
@@ -510,12 +593,13 @@ ${fontHref ? `<link rel="stylesheet" href="${fontHref}">` : ""}
 <link rel="stylesheet" href="/assets/app/hub.css?v=${V}">
 ${turnstileKey ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>' : ""}
 <style>
-:root{${themeVars(theme)};--dim:${(theme.dim / 100).toFixed(2)};--card:${(theme.card / 100).toFixed(2)};--blur:${theme.blur}px;--font-sans:"${customFont ? "PageFont" : theme.font}",ui-sans-serif,system-ui,sans-serif;--row-radius:${theme.radius}px;--name-scale:${(theme.nameSize / 100).toFixed(2)};--av-scale:${(theme.avatarSize / 100).toFixed(2)};}
+:root{${themeVars(theme)};--dim:${(theme.dim / 100).toFixed(2)};--card:${(theme.card / 100).toFixed(2)};--blur:${theme.blur}px;--font-sans:"${customFont ? "PageFont" : theme.font}",ui-sans-serif,system-ui,sans-serif;--row-radius:${theme.radius}px;--name-scale:${(theme.nameSize / 100).toFixed(2)};--av-scale:${(theme.avatarSize / 100).toFixed(2)};--accent2:${theme.accent2};}
 ${cursorCss}
 ${fontFace}
 </style>
+${custom ? customHead(custom) : ""}
 </head>
-<body class="intro hub${preview ? " preview" : ""} bg-${theme.background} fx-${theme.effect} av-${theme.avatarShape} rows-${theme.rowStyle} soc-${theme.socialStyle} align-${theme.align}${theme.motion ? "" : " no-motion"}${theme.glow && !theme.cursorFile ? "" : " no-glow"}">
+<body class="intro hub${preview ? " preview" : ""} bg-${theme.background} fx-${theme.effect} av-${theme.avatarShape} rows-${theme.rowStyle} soc-${theme.socialStyle} align-${theme.align} ring-${theme.ring}${theme.motion ? "" : " no-motion"}${theme.glow && !theme.cursorFile ? "" : " no-glow"}${custom ? " has-custom custom-" + custom.mode : ""}">
 ${background}
 <canvas id="lightning-canvas" aria-hidden="true"></canvas>
 <audio id="bg-audio" preload="none"></audio>
@@ -533,6 +617,7 @@ ${songs.length ? `<div class="dock"><button class="music-toggle" type="button" a
     ${profile.bio ? `<p class="hub-bio">${esc(profile.bio)}</p>` : ""}
     ${socialHtml ? `<div class="hub-socials">${socialHtml}</div>` : ""}
   </header>
+  ${custom ? customBody(custom) : ""}
   ${sub}
   <main class="section">
     ${theme.search && rows.length + files.length > 3 ? `<div class="search">${SEARCH}<input type="search" placeholder="Search links" aria-label="Search links" data-filter="#menu-links" autocomplete="off" spellcheck="false"><kbd>/</kbd></div><p class="empty" data-empty>Nothing matches that search.</p>` : ""}
@@ -555,7 +640,9 @@ ${viewer?.id === profile.id ? '<a class="hub-edit" href="/dashboard">Edit page</
 ${theme.glow && !theme.cursorFile ? '<script src="/assets/js/cursor.js" defer></script>' : ""}
 <script src="/assets/app/hub-player.js?v=${V}" defer></script>
 <script src="/assets/app/hub-nav.js?v=${V}" defer></script>
+<script src="/assets/app/hub-fx.js?v=${V}" defer></script>
 <script src="/assets/app/report.js?v=${V}" defer></script>
+${custom ? `<script src="/assets/app/custom.js?v=${V}" defer></script>` : ""}
 </body>
 </html>`;
 }
