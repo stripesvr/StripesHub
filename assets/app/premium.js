@@ -1,4 +1,4 @@
-// "Get premium" button: asks the server for a Stripe Checkout page and goes there.
+// "Get premium" button: asks the server for a checkout page (Square, or Stripe as a fallback) and goes there.
 (function () {
   var buy = document.getElementById("buy");
   if (!buy) return;

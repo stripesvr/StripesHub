@@ -1,6 +1,7 @@
 // Discord: "Continue with Discord" sign-in (OAuth, identify scope only) and two-step login,
 // where the stripes.lol bot DMs a 6-digit code after a correct password.
 // Secrets: DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN.
+// With DISCORD_GUILD_ID set (and the bot in that server), signing in also adds the person to it.
 // DISCORD_API / DISCORD_AUTHORIZE can point at a local stand-in for tests.
 import { sha256, randomId, now, safeEqual } from "./util.js";
 
@@ -19,14 +20,17 @@ export function botReady(env) {
   return !!env.DISCORD_BOT_TOKEN;
 }
 
+const joinsServer = (env) => !!(env.DISCORD_GUILD_ID && env.DISCORD_BOT_TOKEN);
+
+// Discord always shows its screen and waits for Authorize. (prompt=none used to send people
+// back on its own while they were still reading it.)
 export function authorizeUrl(env, origin, state) {
   const q = new URLSearchParams({
     client_id: env.DISCORD_CLIENT_ID,
     response_type: "code",
     redirect_uri: origin + "/auth/discord/callback",
-    scope: "identify",
+    scope: joinsServer(env) ? "identify guilds.join" : "identify",
     state,
-    prompt: "none",
   });
   return (env.DISCORD_AUTHORIZE || AUTHORIZE) + "?" + q;
 }
@@ -53,9 +57,27 @@ export async function discordIdentity(env, origin, code) {
     if (!me.ok) return null;
     const u = await me.json();
     if (!/^\d{5,25}$/.test(String(u.id || ""))) return null;
+    await joinServer(env, String(u.id), tok.access_token);
     return { id: String(u.id), name: String(u.global_name || u.username || "").slice(0, 40) };
   } catch {
     return null;
+  }
+}
+
+// Adds the person to the stripes.lol Discord (does nothing if they're already in it).
+// Needs the guilds.join scope and the bot in that server with Create Invite. Never blocks sign-in.
+async function joinServer(env, discordId, accessToken) {
+  if (!joinsServer(env) || !/^\d{5,25}$/.test(String(env.DISCORD_GUILD_ID))) return false;
+  try {
+    const r = await fetch(api(env) + `/guilds/${env.DISCORD_GUILD_ID}/members/${discordId}`, {
+      method: "PUT",
+      headers: { authorization: "Bot " + env.DISCORD_BOT_TOKEN, "content-type": "application/json" },
+      body: JSON.stringify({ access_token: accessToken }),
+    });
+    if (!r.ok) console.log("discord join failed", r.status);
+    return r.ok;
+  } catch {
+    return false;
   }
 }
 

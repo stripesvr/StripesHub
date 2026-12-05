@@ -2,7 +2,7 @@ import { esc, fmtSize, fmtNum } from "./util.js";
 import { FONTS, ICONS, BACKGROUNDS } from "./theme.js";
 
 // Bump when app CSS/JS changes so browsers fetch the new files.
-const V = "20261214d";
+const V = "20261214f";
 
 const FONT_CSS = "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap";
 
@@ -82,13 +82,13 @@ function nav(user) {
     : `<a class="nav-dash solo" href="/login">Log in</a>`;
   return `<header class="nav">
   <a class="logo" href="/">${LOGO}stripes.lol</a>
-  <nav class="nav-links"><a class="nav-link" href="${DISCORD}" target="_blank" rel="noopener">Discord</a><a class="nav-link" href="/leaderboard">Leaderboard</a><a class="nav-link" href="/pricing">Pricing</a>${user?.is_admin ? '<a class="nav-link" href="/admin">Admin</a>' : ""}</nav>
+  <nav class="nav-links"><a class="nav-link" href="${DISCORD}" target="_blank" rel="noopener">Discord</a><a class="nav-link" href="/leaderboard">Leaderboard</a><a class="nav-link" href="/pricing">Pricing</a><a class="nav-link" href="/compare">Compare</a>${user?.is_admin ? '<a class="nav-link" href="/admin">Admin</a>' : ""}</nav>
   ${right}
 </header>`;
 }
 
 function footer() {
-  return `<footer class="site-foot"><div class="wrap foot-line"><a class="logo" href="/">${LOGO.replace(/(sls|slg|slm)/g, "$1f")}stripes.lol</a><nav><a href="/leaderboard">Leaderboard</a><a href="/pricing">Pricing</a><a href="/terms">Rules</a><a href="${DISCORD}" target="_blank" rel="noopener">Discord</a></nav><span>© ${new Date().getUTCFullYear()} stripes.lol</span></div></footer>`;
+  return `<footer class="site-foot"><div class="wrap foot-line"><a class="logo" href="/">${LOGO.replace(/(sls|slg|slm)/g, "$1f")}stripes.lol</a><nav><a href="/leaderboard">Leaderboard</a><a href="/pricing">Pricing</a><a href="/compare">Compare</a><a href="/terms">Rules</a><a href="${DISCORD}" target="_blank" rel="noopener">Discord</a></nav><span>© ${new Date().getUTCFullYear()} stripes.lol</span></div></footer>`;
 }
 
 // Link previews are fetched by other sites, so pictures in them need the full address.
@@ -274,18 +274,19 @@ export function landingPage({ user, stats, top = [] }) {
 
 // ---------- pricing ----------
 
-export function pricingPage({ user, ready, paid }) {
+export function pricingPage({ user, ready, payWith, paid }) {
   const cell = (v) => (v === "yes" ? `<span class="cmp-yes" role="img" aria-label="Included">${ICON_SVG.check}</span>` : v ? esc(v) : '<span class="cmp-no" role="img" aria-label="Not included">–</span>');
   const body = `<main class="wrap pr">
   <section class="page-head center">
     <h1>Simple pricing</h1>
     <p>Free for good. Pay $5 once to unlock every extra. No subscription.</p>
   </section>
-  ${paid && !user?.premium ? '<p class="pill-ok">Payment received. Premium switches on once Stripe confirms it, usually within a minute. Refresh this page.</p>' : ""}
+  ${paid && !user?.premium ? '<p class="pill-ok">Payment received. Premium switches on once the payment is confirmed, usually within a minute. Refresh this page.</p>' : ""}
   ${plans(user, { ready, purchaseId: "buy" }).replace('class="plans"', 'class="plans center"')}
 
   <section class="pr-sec" id="compare" aria-labelledby="cmp-h">
     <h2 id="cmp-h">Compare plans</h2>
+    <p class="vs-link"><a href="/compare">How we compare with other sites <span aria-hidden="true">→</span></a></p>
     <div class="cmp" role="table">
       <div class="cmp-row cmp-head" role="row"><span role="columnheader"><span class="sr">Feature</span></span><span role="columnheader">Free</span><span role="columnheader">${ICON_SVG.gem} Premium</span></div>
       ${COMPARE.map((r) => `<div class="cmp-row" role="row"><span role="rowheader">${esc(r[0])}</span><span role="cell">${cell(r[1])}</span><span role="cell">${cell(r[2])}</span></div>`).join("")}
@@ -299,12 +300,61 @@ export function pricingPage({ user, ready, paid }) {
     <details><summary>Do I need Premium for a video background?</summary><p>No. Anyone can upload their own picture or video as a background. Premium adds a built-in library of free videos from Pixabay that you can search from Appearance in your dashboard. The one you pick is copied to your page, so it keeps working.</p></details>
     <details><summary>What happens to my files if I get Premium?</summary><p>Nothing moves. Your space just grows from 1 GB to 5 GB, and every file keeps its link.</p></details>
     <details><summary>How fast does it switch on?</summary><p>Usually within a minute of paying. Refresh your dashboard, and if it still isn't on after a few minutes, ask in our Discord.</p></details>
-    <details><summary>How do I pay?</summary><p>Checkout is run by Stripe, so you can use a card, Apple Pay or Google Pay. stripes.lol never sees your card details.</p></details>
+    <details><summary>How do I pay?</summary><p>Checkout is run by ${esc(payWith || "Square")}, so you can use a card, Apple Pay or Google Pay. stripes.lol never sees your card details.</p></details>
   </section>
 </main>`;
   return shell({ title: "Pricing · stripes.lol", desc: "Free to start. $5 once unlocks everything on stripes.lol, with no subscription.", body, user, scripts: [`/assets/app/premium.js?v=${V}`] });
 }
 export const premiumPage = pricingPage;
+
+// ---------- compare with other sites ----------
+// Only what each site states on its own pricing page (checked December 2026). "" = not listed there.
+const RIVALS = [
+  ["guns.lol", "https://guns.lol/pricing"],
+  ["feds.lol", "https://feds.lol/"],
+  ["Linktree", "https://linktr.ee/s/pricing"],
+];
+const VERSUS = [
+  ["Free plan", "yes", "yes", "yes", "yes"],
+  ["Paid plan", "$5 once", "€7.99 once", "$8 once", "Monthly or yearly"],
+  ["File host", "Free, 1 GB (5 GB with Premium)", "€4.99 add-on (images)", "", ""],
+  ["Picture or video background", "Free", "", "Premium", ""],
+  ["Background video only, nothing else on screen", "Free", "", "", ""],
+  ["Music on your page", "Free (3 songs, 10 with Premium)", "", "yes", ""],
+  ["Fonts", "7 free + upload your own", "Premium, or upload your own", "29 with Premium", ""],
+  ["Background effects", "5 free, 16 with Premium", "yes", "10 with Premium", ""],
+  ["Cursor effects", "3 free, 10 with Premium", "yes", "10 with Premium", ""],
+  ["Typewriter text", "Free (2 lines, 4 with Premium)", "Premium", "Premium", ""],
+  ["Your own HTML & CSS", "Premium", "", "", ""],
+  ["Profile analytics", "Free views chart, click stats with Premium", "Free", "yes", "Basic free, more on paid plans"],
+  ["Custom badge", "Text free, icon with Premium", "€8.99 add-on", "", ""],
+  ["Log in with Discord + two-step codes", "Free", "", "", ""],
+  ["Remove the site's branding", "Premium", "", "", "Top paid plan"],
+];
+
+export function comparePage({ user }) {
+  const cell = (v, ours) =>
+    v === "yes"
+      ? `<span class="cmp-yes" role="img" aria-label="Yes">${ICON_SVG.check}</span>`
+      : v
+        ? `<span${ours ? ' class="vs-ours"' : ""}>${esc(v)}</span>`
+        : '<span class="cmp-no" role="img" aria-label="Not listed">–</span>';
+  const body = `<main class="wrap pr vs">
+  <section class="page-head center">
+    <h1>stripes.lol vs the rest</h1>
+    <p>How we stack up against other link-in-bio sites. Everything here comes from each site's own pricing page.</p>
+  </section>
+  <div class="vs-scroll" tabindex="0" role="region" aria-label="Comparison table">
+    <div class="cmp vs-table" role="table">
+      <div class="cmp-row cmp-head" role="row"><span role="columnheader"><span class="sr">Feature</span></span><span role="columnheader" class="vs-us">stripes.lol</span>${RIVALS.map((r) => `<span role="columnheader">${esc(r[0])}</span>`).join("")}</div>
+      ${VERSUS.map((r) => `<div class="cmp-row" role="row"><span role="rowheader">${esc(r[0])}</span>${r.slice(1).map((v, i) => `<span role="cell">${cell(v, i === 0)}</span>`).join("")}</div>`).join("")}
+    </div>
+  </div>
+  <p class="vs-note">– means the site doesn't list it on its pricing page. It may still exist, so check with them. Checked December 2026: ${RIVALS.map((r) => `<a href="${r[1]}" target="_blank" rel="noopener nofollow">${esc(r[0])}</a>`).join(", ")}. stripes.lol isn't connected to any of these sites, and their names belong to their owners.</p>
+  <div class="vs-cta"><a class="btn btn-primary" href="${user ? "/dashboard" : "/signup"}">${user ? "Open your dashboard" : "Make your page, free"}</a><a class="btn" href="/pricing">See pricing</a></div>
+</main>`;
+  return shell({ title: "Compare · stripes.lol", desc: "How stripes.lol compares with guns.lol, feds.lol and Linktree.", body, user });
+}
 
 // ---------- login / signup ----------
 

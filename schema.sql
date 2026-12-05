@@ -81,6 +81,13 @@ CREATE TABLE IF NOT EXISTS payments (
   created_at INTEGER NOT NULL
 );
 
+-- Square orders made for a checkout link, so the payment webhook knows who paid (src/square.js).
+CREATE TABLE IF NOT EXISTS square_orders (
+  order_id TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
 -- Uploads in progress (files are sent in chunks; see src/storage.js).
 CREATE TABLE IF NOT EXISTS uploads (
   id TEXT PRIMARY KEY,

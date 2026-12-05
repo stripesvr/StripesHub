@@ -51,16 +51,16 @@
         '<div class="stat-card"><b>' + money(t.month) + "</b><span>This month (" + (t.monthCount || 0) + ")</span></div>" +
         '<div class="stat-card"><b>' + d.granted.length + "</b><span>Given Premium free</span></div>" +
         "</div>" +
-        '<p class="muted small adm-note">Amounts are what buyers paid, before Stripe’s fees. Open a purchase in Stripe to see the buyer’s details, fees or to refund it.</p>';
+        '<p class="muted small adm-note">Amounts are what buyers paid, before fees. Open a purchase in Square (or Stripe, for older ones) to see the buyer’s details, fees or to refund it.</p>';
       if (d.purchases.length) {
         html += '<div class="adm-scroll"><table class="admin-table"><tr><th>Date</th><th>Paid</th><th>Account</th><th>Premium now</th><th></th></tr>' +
           d.purchases.map(function (p) {
             var status = !p.username ? '<span class="muted">—</span>' : p.banned ? '<span class="adm-pill bad">Banned</span>' : p.premium ? '<span class="adm-pill ok">Active</span>' : '<span class="adm-pill bad">Removed</span>';
             return "<tr><td>" + esc(when(p.created_at)) + "</td><td><b>" + money(p.amount) + "</b></td><td>" + who(p, p.user_id) + "</td><td>" + status + "</td>" +
-              '<td><a class="btn btn-sm" href="https://dashboard.stripe.com/search?query=' + encodeURIComponent(p.session_id) + '" target="_blank" rel="noopener noreferrer">Open in Stripe</a></td></tr>';
+              '<td>' + payLink(p.session_id) + '</td></tr>';
           }).join("") + "</table></div>";
       } else {
-        html += '<p class="muted small">No purchases yet. They show up here as soon as Stripe confirms a payment.</p>';
+        html += '<p class="muted small">No purchases yet. They show up here as soon as a payment is confirmed.</p>';
       }
       if (d.granted.length) {
         html += '<h3 class="adm-sub">Given Premium free</h3><div class="adm-scroll"><table class="admin-table"><tr><th>Since</th><th>Account</th></tr>' +

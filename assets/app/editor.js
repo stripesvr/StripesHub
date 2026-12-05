@@ -1722,7 +1722,7 @@
         ? card("Your plan", '<div class="kv"><span>Plan</span><b>Premium</b></div><div class="kv"><span>Renews</span><b>Never</b></div><p class="hint">You paid once. There is nothing to renew or cancel.</p>')
         : '<section class="ed-card buy-card"><p class="buy-price"><b>$5</b><span>once</span></p><p class="buy-sub">No subscription. Nothing renews.</p>' +
           (state.checkout ? '<button type="button" class="ed-btn primary block" id="buy">' + I.gem + "Get Premium</button>" : '<button type="button" class="ed-btn block" disabled>Checkout opens soon</button>') +
-          '<p class="buy-note">' + I.lock + "Secure checkout by Stripe</p></section>" +
+          '<p class="buy-note">' + I.lock + "Secure checkout by " + (state.payWith || "Square") + "</p></section>" +
           card("Try before you buy", '<p class="hint">Anything marked <em class="try">Try</em> can be switched on in your preview first. Only you see it until you get Premium.</p>')) +
       "</aside></div>";
     var buy = $("#buy", el);

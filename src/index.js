@@ -13,6 +13,11 @@ import { limits, put, get, remove, usingR2, readFile, readRange, removeFile, rem
 import { libraryReady, searchVideos, fetchVideo } from "./videos.js";
 import { challenge, checkSignup } from "./antispam.js";
 import { checkoutReady, createCheckout, handleWebhook } from "./stripe.js";
+import { squareReady, createSquareCheckout, handleSquareWebhook, WEBHOOK_PATH as SQUARE_HOOK } from "./square.js";
+
+// Square is the payment processor once its settings are in; Stripe stays as a fallback so
+// purchases that started on Stripe still finish.
+const payWith = (env) => (squareReady(env) ? "Square" : checkoutReady(env) ? "Stripe" : null);
 import * as P from "./pages.js";
 
 const NAME = /^[a-z0-9_]{1,20}$/;
@@ -22,7 +27,7 @@ const RESERVED = new Set(
   ("api f m dashboard login signup logout leaderboard premium admin mods terms rules settings assets downloads old tools " +
     "src static www help support about root null undefined index home explore search upload files file user users u p me " +
     "builder works test idk delta frida n5 iistupid moonlitv2 rootbp singularity standy stripesadb unreleased driftrinth " +
-    "favicon robots sitemap stripeshub staff mod moderator official guns auth discord oauth").split(" ")
+    "favicon robots sitemap stripeshub staff mod moderator official guns auth discord oauth compare").split(" ")
 );
 const MEDIA_TYPES = {
   avatar: /^image\/(png|jpeg|gif|webp)$/,
@@ -85,7 +90,7 @@ async function route(req, env, ctx) {
   if (path === "/favicon.ico") return Response.redirect(url.origin + "/assets/app/logo.svg", 302);
   // Typed with capitals (stripes.lol/Login): send people to the real page instead of a 404.
   const lower = path.toLowerCase();
-  if (path !== lower && ["/login", "/signup", "/dashboard", "/leaderboard", "/pricing", "/premium", "/terms"].includes(lower)) return Response.redirect(url.origin + lower + url.search, 301);
+  if (path !== lower && ["/login", "/signup", "/dashboard", "/leaderboard", "/pricing", "/premium", "/terms", "/compare"].includes(lower)) return Response.redirect(url.origin + lower + url.search, 301);
 
   // Old address of the mod hub home.
   if (path === "/index.html" || path === "/mods.html" || path === "/mods") return Response.redirect(url.origin + "/stripes", 301);
@@ -115,8 +120,9 @@ async function route(req, env, ctx) {
     const range = url.searchParams.get("range") === "month" ? "month" : "all";
     return htmlResponse(P.leaderboardPage({ user, rows: await leaderboard(env, range, 50), range }));
   }
+  if (path === "/compare") return htmlResponse(P.comparePage({ user }));
   if (path === "/premium") return redirect(url, "/pricing" + url.search);
-  if (path === "/pricing") return htmlResponse(P.pricingPage({ user, ready: checkoutReady(env), paid: url.searchParams.has("paid") }));
+  if (path === "/pricing") return htmlResponse(P.pricingPage({ user, ready: !!payWith(env), payWith: payWith(env), paid: url.searchParams.has("paid") }));
   if (path === "/terms" || path === "/rules") return htmlResponse(P.termsPage({ user }));
 
   let m;
@@ -302,6 +308,10 @@ async function api(req, env, url, path, method) {
     if (!checkoutReady(env)) return fail(503, "Payments are not set up.");
     return handleWebhook(req, env);
   }
+  if (path === SQUARE_HOOK && method === "POST") {
+    if (!squareReady(env)) return fail(503, "Payments are not set up.");
+    return handleSquareWebhook(req, env, siteOrigin(env, url));
+  }
   if (method !== "GET" && !sameOrigin(req)) return fail(403, "Bad origin.");
 
   const user = await currentUser(req, env);
@@ -357,8 +367,14 @@ async function api(req, env, url, path, method) {
       return useVideo(env, user, body);
     case "POST /api/premium/checkout": {
       if (user.premium) return fail(400, "You already have premium.");
-      if (!checkoutReady(env)) return fail(503, "Checkout isn't switched on yet.");
-      return json({ url: await createCheckout(env, user, url.origin) });
+      const via = payWith(env);
+      if (!via) return fail(503, "Checkout isn't switched on yet.");
+      try {
+        return json({ url: via === "Square" ? await createSquareCheckout(env, user, siteOrigin(env, url)) : await createCheckout(env, user, url.origin) });
+      } catch (e) {
+        console.log("checkout failed", via, e?.message);
+        return fail(502, "We couldn't open checkout just now. Nothing has been charged. Try again in a minute.");
+      }
     }
   }
 
@@ -495,7 +511,11 @@ async function discordCallback(req, env, url, user) {
   if (!discordReady(env)) return redirect(url, "/login");
   // they pressed Cancel on Discord's screen
   if (url.searchParams.get("error")) return goTo(url, back, [clear]);
-  if (!saved || !safeEqual(state, saved)) return oops(400, "That Discord sign-in ran out", "Start again and it'll work.");
+  if (!saved || !safeEqual(state, saved)) {
+    // a second trip back from Discord (an extra click on Authorize) after the first one already worked
+    if (user) return goTo(url, user.discord_id ? "/dashboard#settings" : "/dashboard", [clear]);
+    return oops(400, "That Discord sign-in ran out", "Start again and it'll work.");
+  }
   if (!(await allow(env, `discord:${networkOf(clientIp(req))}`, 30, 900))) return oops(429, "Too many tries", "Wait 15 minutes, then try again.");
   const who = await discordIdentity(env, siteOrigin(env, url), url.searchParams.get("code") || "");
   if (!who) return oops(502, "Discord didn't answer", "Try again in a moment.");
@@ -612,7 +632,8 @@ async function me(env, user) {
     limits: limits(env, !!user.premium),
     storage: usingR2(env) ? "r2" : "kv",
     videoLibrary: libraryReady(env),
-    checkout: checkoutReady(env),
+    checkout: !!payWith(env),
+    payWith: payWith(env),
   });
 }
 
@@ -869,8 +890,8 @@ async function admin(env, user, method, path, url, body) {
     return json({ ok: true });
   }
   if (method === "GET" && path === "/api/admin/purchases") {
-    // Every Premium purchase the Stripe webhook recorded, newest first, plus people who got
-    // Premium from an admin instead of paying. Amounts are in cents, before Stripe's fees.
+    // Every Premium purchase a payment webhook recorded (Square ids start with "square:"), newest
+    // first, plus people who got Premium from an admin instead of paying. Amounts are in cents, before fees.
     const d = new Date();
     const monthStart = Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 1000);
     const [list, totals, granted] = await env.DB.batch([

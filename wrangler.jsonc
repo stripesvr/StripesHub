@@ -20,10 +20,14 @@
   "vars": {
     "TURNSTILE_SITEKEY": "",
     // the Discord sign-in callback is PUBLIC_ORIGIN + /auth/discord/callback
-    "PUBLIC_ORIGIN": "https://stripes.lol"
+    "PUBLIC_ORIGIN": "https://stripes.lol",
+    // the le stripes² server: Discord sign-ins join it (the bot needs Create Invite there)
+    "DISCORD_GUILD_ID": "1570879773452931354",
+    // Square production location for Premium checkout (not a secret). The token and webhook key are secrets.
+    "SQUARE_LOCATION_ID": "L70WQT3JFDRYC"
   },
   // Secrets (set with `wrangler secret put`): VIEW_SECRET, OWNER_CLAIM,
-  // optional TURNSTILE_SECRET, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, PIXABAY_KEY,
+  // optional TURNSTILE_SECRET, SQUARE_ACCESS_TOKEN, SQUARE_WEBHOOK_SIGNATURE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, PIXABAY_KEY,
   // DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN.
   // stripes.lol and www point straight at this Worker.
   "routes": [
