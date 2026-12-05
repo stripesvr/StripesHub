@@ -11,7 +11,11 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "stripes-lol", "database_id": "c00d589b-9569-4c64-95ef-74ce3efcb12d" }
   ],
-  // Uploaded files. To move to R2 later: add an r2_buckets entry with binding "FILES".
+  // Uploaded files. New uploads go to R2 (FILES); KV (FILES_KV) keeps the files from before the
+  // move as a backup, and reads fall back to it for anything not copied yet (src/storage.js).
+  "r2_buckets": [
+    { "binding": "FILES", "bucket_name": "stripes-files" }
+  ],
   "kv_namespaces": [
     { "binding": "FILES_KV", "id": "4eb23acfc77341a3bc1ce4f103e8429f" }
   ],

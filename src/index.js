@@ -9,7 +9,7 @@ import { cleanTheme, cleanLinks, mergeOwnerTheme, DEFAULT_THEME, DEFAULT_SUB, SO
 import { viewTicket, countView, leaderboard, countClick } from "./views.js";
 import { cleanHtml, checkCss, cssText, MAX_HTML, MAX_CSS } from "./sanitize.js";
 import { checkContent } from "./moderation.js";
-import { limits, put, get, remove, usingR2, readFile, readRange, removeFile, removeChunks, CHUNK } from "./storage.js";
+import { limits, put, get, remove, usingR2, readFile, readRange, removeFile, removeChunks, CHUNK, checkR2 } from "./storage.js";
 import { libraryReady, searchVideos, fetchVideo } from "./videos.js";
 import { challenge, checkSignup } from "./antispam.js";
 import { checkoutReady, createCheckout, handleWebhook } from "./stripe.js";
@@ -888,6 +888,18 @@ async function admin(env, user, method, path, url, body) {
     }
     if (body.resetViews) await env.DB.prepare("UPDATE users SET views = 0, views_month = 0 WHERE id = ?").bind(id).run();
     return json({ ok: true });
+  }
+  // KV -> R2 file copy (src/storage.js). Copy never changes or deletes anything in KV.
+  if (method === "GET" && path === "/api/admin/storage") {
+    const all = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS b FROM files").first();
+    const done = usingR2(env)
+      ? await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(f.size), 0) AS b, COALESCE(SUM(CASE WHEN m.ok = 0 THEN 1 ELSE 0 END), 0) AS broken FROM r2_moved m JOIN files f ON f.id = m.id").first()
+      : { n: 0, b: 0, broken: 0 };
+    return json({ r2: usingR2(env), kv: !!env.FILES_KV, files: all.n, bytes: all.b, copied: done.n, copiedBytes: done.b, broken: done.broken });
+  }
+  if (method === "GET" && path === "/api/admin/storage/check") {
+    if (!usingR2(env)) return fail(400, "R2 isn't connected yet.");
+    return json(await checkR2(env, Math.max(0, Number(url.searchParams.get("offset")) || 0)));
   }
   if (method === "GET" && path === "/api/admin/purchases") {
     // Every Premium purchase a payment webhook recorded (Square ids start with "square:"), newest

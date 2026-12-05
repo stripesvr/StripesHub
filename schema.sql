@@ -124,3 +124,10 @@ CREATE TABLE IF NOT EXISTS oauth_pending (
   discord_name TEXT,
   expires_at INTEGER NOT NULL
 );
+
+-- Files already copied from KV to R2 (src/storage.js copyToR2). ok = 0: KV had no data for it.
+CREATE TABLE IF NOT EXISTS r2_moved (
+  id TEXT PRIMARY KEY,
+  moved_at INTEGER NOT NULL,
+  ok INTEGER NOT NULL DEFAULT 1
+);

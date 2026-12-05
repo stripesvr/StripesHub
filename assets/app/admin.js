@@ -12,6 +12,7 @@
     '<h1 class="adm-title">Admin</h1>' +
     '<section class="adm-sec"><div class="adm-head"><h2>Purchases</h2><button class="btn btn-sm" id="buy-refresh" type="button">Refresh</button></div>' +
     '<div id="buys"><p class="muted small">Loading purchases…</p></div></section>' +
+    '<section class="adm-sec"><div class="adm-head"><h2>Storage</h2></div><div id="store"><p class="muted small">Loading…</p></div></section>' +
     '<section class="adm-sec"><h2>Users</h2>' +
     '<input type="search" id="q" placeholder="Search username or UID"><div id="users" style="margin-top:12px;overflow-x:auto"></div></section>' +
     '<section class="panel"><h2>Open reports</h2><div id="reports"></div></section>';
@@ -91,10 +92,45 @@
         : '<p class="muted small">No open reports.</p>';
     });
   }
+  // Copying files from KV to R2. Copies only: nothing in KV is changed or deleted, and every
+  // file keeps its address, so profiles keep working the whole time.
+  function gb(b) { return (Number(b || 0) / 1073741824).toFixed(2) + " GB"; }
+  function storage(note) {
+    api("GET", "/api/admin/storage").then(function (s) {
+      var left = s.files - s.copied;
+      var html = '<div class="adm-stats">' +
+        '<div class="stat-card"><b>' + (s.r2 ? "R2" : "KV") + "</b><span>New uploads go to</span></div>" +
+        '<div class="stat-card"><b>' + gb(s.bytes) + "</b><span>" + s.files + " files stored</span></div>" +
+        '<div class="stat-card"><b>' + (s.r2 ? s.copied + " / " + s.files : "—") + "</b><span>Copied to R2 (" + gb(s.copiedBytes) + ")</span></div>" +
+        "</div>";
+      if (!s.r2) html += '<p class="muted small adm-note">R2 isn’t connected, so files are still in KV only.</p>';
+      else {
+        html += '<p class="muted small adm-note">Copying keeps every file in KV as a backup and doesn’t change any profile. Files not copied yet are still read from KV.' +
+          (s.broken ? " " + s.broken + " file(s) had no data in KV to copy (they were already broken)." : "") + "</p>" +
+          (left ? '<p class="muted small">' + left + " file(s) not copied yet.</p>" : "") +
+          '<p><button class="btn btn-sm" id="r2-check" type="button"' + (s.copied ? "" : " disabled") + ">Check copies</button></p>";
+      }
+      if (note) html += '<p class="small" id="r2-note">' + note + "</p>";
+      document.getElementById("store").innerHTML = html;
+    }).catch(function (er) { document.getElementById("store").innerHTML = '<p class="muted small">Couldn’t load storage: ' + esc(er.message) + "</p>"; });
+  }
+  function checkAll(btn) {
+    btn.disabled = true;
+    var bad = [], checked = 0;
+    (function step(offset) {
+      api("GET", "/api/admin/storage/check?offset=" + offset).then(function (r) {
+        checked += r.checked; bad = bad.concat(r.bad);
+        btn.textContent = "Checking… " + checked;
+        if (r.next != null) step(r.next);
+        else storage(bad.length ? "Problems: " + esc(bad.slice(0, 20).join("; ")) : "All " + checked + " copied files are in R2 at the right size.");
+      }).catch(function (er) { storage("Check stopped: " + esc(er.message)); });
+    })(0);
+  }
   root.addEventListener("click", function (e) {
     var b = e.target.closest("button");
     if (!b) return;
     if (b.id === "buy-refresh") { purchases(); return; }
+    if (b.id === "r2-check") { checkAll(b); return; }
     if (b.dataset.set) {
       // Anything that takes something away from an account asks first: one slip should not ban someone.
       var row = b.closest("tr"), cell = row && row.children[1];
@@ -114,6 +150,7 @@
   });
   document.getElementById("q").addEventListener("input", function () { clearTimeout(this._t); this._t = setTimeout(users, 250); });
   purchases();
+  storage();
   users();
   reports();
 })();
