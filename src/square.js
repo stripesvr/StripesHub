@@ -1,4 +1,4 @@
-// Square checkout for the one-time $5 premium. Talks to Square's REST API directly (no SDK).
+// Square checkout for the one-time $3.99 premium. Talks to Square's REST API directly (no SDK).
 // Needs two secrets, SQUARE_ACCESS_TOKEN and SQUARE_WEBHOOK_SIGNATURE_KEY, plus the SQUARE_LOCATION_ID var.
 // SQUARE_ENV = "sandbox" uses Square's test system. SQUARE_API can point at a local stand-in for tests.
 // The buyer pays on a Square payment link; Square then sends payment.updated to /api/square/webhook,
@@ -6,7 +6,7 @@
 
 import { enc, safeEqual, now } from "./util.js";
 
-export const PRICE_CENTS = 500;
+export const PRICE_CENTS = 399;
 const VERSION = "2026-11-18";
 export const WEBHOOK_PATH = "/api/square/webhook";
 

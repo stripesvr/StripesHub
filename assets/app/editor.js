@@ -64,7 +64,7 @@
     music: ["Music", "Songs that play once visitors enter."],
     code: ["Custom code", "Your own HTML and CSS, checked for safety."],
     files: ["Files", "Your storage and share links."],
-    premium: ["Premium", "$5 once. Everything below, forever."],
+    premium: ["Premium", "$3.99 once. Everything below, forever."],
     settings: ["Settings", "Password, Discord, session and your account."],
   };
   var WITH_PREVIEW = { profile: 1, appearance: 1, intro: 1, effects: 1, links: 1, music: 1, code: 1 };
@@ -551,7 +551,7 @@
       '<div class="dz-actions"><span id="save-state" class="save-state ok" role="status">' + I.check + "<span>All changes saved</span></span>" +
       '<button class="icon-btn" id="undo" type="button" title="Undo (Ctrl+Z)" disabled>' + I.undo + "</button>" +
       '<a class="ed-btn" href="/' + esc(u.username) + '" target="_blank" rel="noopener">' + I.ext + "<span>View page</span></a></div></header>" +
-      '<div class="try-bar" id="try-bar" hidden>' + I.gem + '<span>You\'re trying <b></b>.<i class="try-note"> Only you can see it.</i></span><button class="ed-btn ghost" type="button" id="try-off">Remove</button><a class="ed-btn primary" href="#premium" data-page="premium">Keep it · $5</a></div>' +
+      '<div class="try-bar" id="try-bar" hidden>' + I.gem + '<span>You\'re trying <b></b>.<i class="try-note"> Only you can see it.</i></span><button class="ed-btn ghost" type="button" id="try-off">Remove</button><a class="ed-btn primary" href="#premium" data-page="premium">Keep it · $3.99</a></div>' +
       '<div class="dz-body" id="dz-body"><section class="ed-pane dz-pane" id="pane"></section>' +
       '<aside class="ed-preview" id="pv"><div class="pv-bar"><span class="pv-live"><i></i>Live preview</span><button class="pv-btn" id="pv-intro" type="button">' + I.play + 'Play intro</button><button class="pv-btn icon" id="pv-big" type="button" title="Bigger preview">' + I.expand + "</button></div>" +
       '<div class="phone"><div class="phone-notch"></div><iframe class="pv-frame" id="preview" title="Live preview of your page" src="/' + esc(u.username) + '?preview=1"></iframe></div>' +
@@ -1383,7 +1383,7 @@
       }).join("") + "</div>";
     }
     el.innerHTML =
-      (p ? "" : '<section class="ed-card fx-hero"><div>' + I.spark + "<h2>Make your page impossible to ignore</h2><p>Lots of effects are free. Ones marked <b>Try</b> are Premium: " + tapWord + " to see them in your preview, keep them all for <b class=\"nb\">$5 once</b>.</p></div>" +
+      (p ? "" : '<section class="ed-card fx-hero"><div>' + I.spark + "<h2>Make your page impossible to ignore</h2><p>Lots of effects are free. Ones marked <b>Try</b> are Premium: " + tapWord + " to see them in your preview, keep them all for <b class=\"nb\">$3.99 once</b>.</p></div>" +
         '<a class="ed-btn primary" href="#premium" data-page="premium">' + I.gem + "Get Premium</a></section>") +
       card("Background effect", tiles("particles", [["none", "None"], ["snow", "Snow"], ["stars", "Stars"], ["sakura", "Sakura"], ["hearts", "Hearts"], ["leaves", "Leaves"], ["rain", "Rain"], ["fireflies", "Fireflies"], ["matrix", "Matrix"], ["embers", "Embers"], ["confetti", "Confetti"], ["bubbles", "Bubbles"], ["aurora", "Aurora"], ["warp", "Warp speed"], ["network", "Network"], ["fog", "Fog"], ["glitter", "Glitter"]]), "Moves behind your page, in your accent colour.", "set-particles") +
       card("Cursor trail", tiles("trail", [["none", "None"], ["sparkle", "Sparkle"], ["hearts", "Hearts"], ["ripple", "Ripples"], ["comet", "Comet"], ["rainbow", "Rainbow"], ["fire", "Fire"], ["stardust", "Stardust"], ["confetti", "Confetti"], ["bubbles", "Bubbles"], ["pixels", "Pixels"]]), "Follows the mouse on computers.", "set-trail") +
@@ -1720,7 +1720,7 @@
       '</div><aside class="dz-col">' +
       (p
         ? card("Your plan", '<div class="kv"><span>Plan</span><b>Premium</b></div><div class="kv"><span>Renews</span><b>Never</b></div><p class="hint">You paid once. There is nothing to renew or cancel.</p>')
-        : '<section class="ed-card buy-card"><p class="buy-price"><b>$5</b><span>once</span></p><p class="buy-sub">No subscription. Nothing renews.</p>' +
+        : '<section class="ed-card buy-card"><p class="buy-price"><b>$3.99</b><span>once</span></p><p class="buy-sub">No subscription. Nothing renews.</p>' +
           (state.checkout ? '<button type="button" class="ed-btn primary block" id="buy">' + I.gem + "Get Premium</button>" : '<button type="button" class="ed-btn block" disabled>Checkout opens soon</button>') +
           '<p class="buy-note">' + I.lock + "Secure checkout by " + (state.payWith || "Square") + "</p></section>" +
           card("Try before you buy", '<p class="hint">Anything marked <em class="try">Try</em> can be switched on in your preview first. Only you see it until you get Premium.</p>')) +

@@ -2,7 +2,7 @@ import { esc, fmtSize, fmtNum } from "./util.js";
 import { FONTS, ICONS, BACKGROUNDS } from "./theme.js";
 
 // Bump when app CSS/JS changes so browsers fetch the new files.
-const V = "20261214g";
+const V = "20261214h";
 
 const FONT_CSS = "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap";
 
@@ -93,9 +93,9 @@ function footer() {
 
 // Link previews are fetched by other sites, so pictures in them need the full address.
 const SITE = "https://stripes.lol";
-const abs = (u) => (typeof u !== "string" || !u ? SITE + "/assets/img/cat.png" : /^https?:\/\//i.test(u) ? u : SITE + (u.startsWith("/") ? u : "/" + u));
+const abs = (u) => (typeof u !== "string" || !u ? SITE + "/assets/img/embed.png" : /^https?:\/\//i.test(u) ? u : SITE + (u.startsWith("/") ? u : "/" + u));
 
-export function shell({ title, body, user, desc = "Feature-rich pages and file sharing on stripes.lol", scripts = [], bodyClass = "", head = "", image = "/assets/img/cat.png", withFooter = true, withNav = true }) {
+export function shell({ title, body, user, desc = "Feature-rich pages and file sharing on stripes.lol", scripts = [], bodyClass = "", head = "", image = "/assets/img/embed.png", withFooter = true, withNav = true }) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -173,7 +173,7 @@ function plans(user, { ready, purchaseId } = {}) {
   }
   return `<div class="plans">
   <div class="plan"><h3>Free</h3><p class="price">$0</p><p class="once">Free for good. No card needed.</p><p class="about">Everything you need for a great page.</p><p class="plus">Includes</p><ul>${FREE_PERKS.map(li).join("")}</ul><a class="btn btn-block" href="${user ? "/dashboard" : "/signup"}">${user ? "Open dashboard" : "Start for free"}</a></div>
-  <div class="plan hot"><span class="tag">One-time</span><h3>${ICON_SVG.gem}Premium</h3><p class="price">$5 <small>once</small></p><p class="once">No subscription, ever.</p><p class="about">For when you want your page to go all out.</p><p class="plus">Everything in Free, plus</p><ul>${PREMIUM_PERKS.map(li).join("")}</ul>${premiumBtn}<p class="form-error" role="alert"></p></div>
+  <div class="plan hot"><span class="tag">One-time</span><h3>${ICON_SVG.gem}Premium</h3><p class="price">$3.99 <small>once</small></p><p class="once">No subscription, ever.</p><p class="about">For when you want your page to go all out.</p><p class="plus">Everything in Free, plus</p><ul>${PREMIUM_PERKS.map(li).join("")}</ul>${premiumBtn}<p class="form-error" role="alert"></p></div>
 </div>${purchaseId ? "" : `<p class="plans-more"><a href="/pricing#compare">Compare every feature <span aria-hidden="true">→</span></a></p>`}`;
 }
 
@@ -258,7 +258,7 @@ export function landingPage({ user, stats, top = [] }) {
   ${people}
 
   <section class="home-sec" id="plans" aria-labelledby="plans-h">
-    <div class="sec-head hx-rv"><h2 id="plans-h">Free to start. $5 once for everything.</h2><p>No subscription, ever.</p></div>
+    <div class="sec-head hx-rv"><h2 id="plans-h">Free to start. $3.99 once for everything.</h2><p>No subscription, ever.</p></div>
     <div class="hx-rv">${plans(user)}</div>
   </section>
 
@@ -279,7 +279,7 @@ export function pricingPage({ user, ready, payWith, paid }) {
   const body = `<main class="wrap pr">
   <section class="page-head center">
     <h1>Simple pricing</h1>
-    <p>Free for good. Pay $5 once to unlock every extra. No subscription.</p>
+    <p>Free for good. Pay $3.99 once to unlock every extra. No subscription.</p>
   </section>
   ${paid && !user?.premium ? '<p class="pill-ok">Payment received. Premium switches on once the payment is confirmed, usually within a minute. Refresh this page.</p>' : ""}
   ${plans(user, { ready, purchaseId: "buy" }).replace('class="plans"', 'class="plans center"')}
@@ -295,7 +295,7 @@ export function pricingPage({ user, ready, payWith, paid }) {
 
   <section class="pr-sec pr-faq" aria-labelledby="faq-h">
     <h2 id="faq-h">Questions</h2>
-    <details><summary>Is it really only $5?</summary><p>Yes. You pay once and keep Premium for as long as stripes.lol exists. There's no subscription and nothing renews.</p></details>
+    <details><summary>Is it really only $3.99?</summary><p>Yes. You pay once and keep Premium for as long as stripes.lol exists. There's no subscription and nothing renews.</p></details>
     <details><summary>Can I try the effects first?</summary><p>Yes. Open Effects in your dashboard and pick anything. You'll see it in your preview. It only goes live on your page once you have Premium.</p></details>
     <details><summary>Do I need Premium for a video background?</summary><p>No. Anyone can upload their own picture or video as a background. Premium adds a built-in library of free videos from Pixabay that you can search from Appearance in your dashboard. The one you pick is copied to your page, so it keeps working.</p></details>
     <details><summary>What happens to my files if I get Premium?</summary><p>Nothing moves. Your space just grows from 1 GB to 5 GB, and every file keeps its link.</p></details>
@@ -303,7 +303,7 @@ export function pricingPage({ user, ready, payWith, paid }) {
     <details><summary>How do I pay?</summary><p>Checkout is run by ${esc(payWith || "Square")}, so you can use a card, Apple Pay or Google Pay. stripes.lol never sees your card details.</p></details>
   </section>
 </main>`;
-  return shell({ title: "Pricing · stripes.lol", desc: "Free to start. $5 once unlocks everything on stripes.lol, with no subscription.", body, user, scripts: [`/assets/app/premium.js?v=${V}`] });
+  return shell({ title: "Pricing · stripes.lol", desc: "Free to start. $3.99 once unlocks everything on stripes.lol, with no subscription.", body, user, scripts: [`/assets/app/premium.js?v=${V}`] });
 }
 export const premiumPage = pricingPage;
 
@@ -316,7 +316,7 @@ const RIVALS = [
 ];
 const VERSUS = [
   ["Free plan", "yes", "yes", "yes", "yes"],
-  ["Paid plan", "$5 once", "€7.99 once", "$8 once", "Monthly or yearly"],
+  ["Paid plan", "$3.99 once", "€7.99 once", "$8 once", "Monthly or yearly"],
   ["File host", "Free, 1 GB (5 GB with Premium)", "€4.99 add-on (images)", "", ""],
   ["Picture or video background", "Free", "", "Premium", ""],
   ["Background video only, nothing else on screen", "Free", "", "", ""],
@@ -719,7 +719,7 @@ export function termsPage({ user }) {
 <li>No illegal content, no content sexualising minors, no gore, no hate.</li>
 <li>No harassment or impersonation, and no posting other people's private info.</li>
 <li>Don't bot your views. Fake views are filtered out, and repeat attempts can get you removed from the leaderboard.</li>
-<li>Premium is a one-time $5 purchase and is tied to your account.</li>
+<li>Premium is a one-time $3.99 purchase and is tied to your account.</li>
 </ul>
 <p class="muted">See something that breaks these? Use the Report button (the flag) on the page or file.</p>
 </section></main>`;

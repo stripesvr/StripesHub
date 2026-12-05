@@ -1,9 +1,9 @@
-// Stripe Checkout for the one-time $5 premium. Talks to Stripe's REST API directly (no SDK).
+// Stripe Checkout for the one-time $3.99 premium. Talks to Stripe's REST API directly (no SDK).
 // Needs two secrets: STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET. Without them checkout is off.
 
 import { hmac, safeEqual, now } from "./util.js";
 
-export const PRICE_CENTS = 500;
+export const PRICE_CENTS = 399;
 
 export function checkoutReady(env) {
   return !!(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET);
