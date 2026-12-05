@@ -42,7 +42,12 @@ export async function createSquareCheckout(env, user, origin) {
           },
         ],
       },
-      checkout_options: { redirect_url: `${origin}/pricing?paid=1`, ask_for_shipping_address: false },
+      checkout_options: {
+        redirect_url: `${origin}/pricing?paid=1`,
+        ask_for_shipping_address: false,
+        // Cards, Apple Pay and Google Pay are always offered; Cash App Pay has to be asked for.
+        accepted_payment_methods: { apple_pay: true, google_pay: true, cash_app_pay: true },
+      },
     }),
   });
   const data = await res.json().catch(() => ({}));

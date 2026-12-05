@@ -32,6 +32,15 @@
     });
   }
   function money(cents) { return "$" + (Number(cents || 0) / 100).toFixed(2); }
+  // Square purchases are stored as "square:<payment id>"; older ones are Stripe checkout ids.
+  function payLink(id) {
+    id = String(id || "");
+    if (id.indexOf("square:") === 0) {
+      var pid = id.slice(7);
+      return '<a class="btn btn-sm" href="https://app.squareup.com/dashboard/sales/transactions" target="_blank" rel="noopener noreferrer" title="Square payment ' + esc(pid) + '">Open in Square</a>';
+    }
+    return '<a class="btn btn-sm" href="https://dashboard.stripe.com/search?query=' + encodeURIComponent(id) + '" target="_blank" rel="noopener noreferrer">Open in Stripe</a>';
+  }
   function when(sec) {
     if (!sec) return "";
     return new Date(sec * 1000).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
